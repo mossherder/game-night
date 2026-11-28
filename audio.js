@@ -24,6 +24,11 @@
   var OLD_IOS = IOS && !navigator.audioSession;
 
   var ctx = null, out = null, muted = false, pending = [], keepAlive = null, busyUntil = 0;
+  /* While the voice is talking, leave audio alone. On iPhones the voice borrows the speaker and the
+     effects channel goes "interrupted"; waking it back up right then takes the speaker away again and
+     the voice is cut off after a syllable. Effects asked for meanwhile wait and play when it's done. */
+  var talkingUntil = 0;
+  function talking() { return now() < talkingUntil; }
   var now = function () { return (window.performance && performance.now) ? performance.now() : Date.now(); };
 
   function getCtx() {
@@ -41,7 +46,7 @@
   }
   function onState() { if (!ctx) return; if (ctx.state === 'running') flush(); else wake(); }
   function wake() {
-    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return;
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || document.hidden || talking()) return;
     try { var p = ctx.resume(); if (p && p.then) p.then(flush, function () {}); } catch (e) {}
   }
   function flush() {
@@ -108,13 +113,14 @@
     return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
   }
   function onGesture() {
+    primeSpeech();
+    if (talking()) return; // a tap mid-sentence mustn't grab the speaker back from the voice
     var c = getCtx();
     if (c) {
       if (c.state !== 'running') { try { var p = c.resume(); if (p && p.then) p.then(flush, function () {}); } catch (e) {} }
       // a one-sample silent sound inside the tap is what fully unlocks audio on iPhones
       try { var s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {}
     }
-    primeSpeech();
     if (OLD_IOS && !document.hidden && !muted) {
       try {
         if (!keepAlive) { keepAlive = new Audio(silentWav()); keepAlive.loop = true; keepAlive.playsInline = true; }
@@ -166,25 +172,45 @@
   function speak(text, o, tok) {
     var busy = false;
     try { busy = TTS.speaking || TTS.pending; if (busy) TTS.cancel(); } catch (e) {}
-    var go = function (retry) {
+    var rate = o.rate || 1;
+    // A rough upper bound on how long the line takes, in case the phone never says it has finished.
+    var guess = Math.min(20000, 1500 + text.length * 95 / rate);
+    var go = function (tries) {
       if (tok !== sayTok || muted) return;
       try {
         TTS.resume();
-        var u = new SpeechSynthesisUtterance(text), ok = false;
-        u.lang = 'en-US'; u.rate = o.rate || 1; u.pitch = o.pitch || 1; u.volume = 1; if (voice) u.voice = voice;
-        u.onstart = function () { ok = true; };
-        u.onend = u.onerror = function () { ok = true; setTimeout(wake, 60); };
+        var u = new SpeechSynthesisUtterance(text), started = false, done = false;
+        u.lang = 'en-US'; u.rate = rate; u.pitch = o.pitch || 1; u.volume = 1; if (voice) u.voice = voice;
+        var finish = function () {
+          if (done || u !== lastU) return; done = true;
+          talkingUntil = 0; setTimeout(wake, 80);
+        };
+        u.onstart = function () { started = true; talkingUntil = now() + guess; };
+        u.onend = finish;
+        u.onerror = function (ev) {
+          var why = ev && ev.error;
+          // Cut off by something other than us (the phone's audio was taken over): say it once more.
+          // (Our own cancels come from a newer line or stopSpeech, which change sayTok, so they don't match.)
+          if (tries > 0 && tok === sayTok && u === lastU && why !== 'canceled') {
+            done = true; setTimeout(function () { go(tries - 1); }, 250); return;
+          }
+          finish();
+        };
+        talkingUntil = now() + 2000; // stretched to the full line once it actually starts
         lastU = u; // keep a reference: some browsers drop the line (and never call onend) if it's garbage-collected
         TTS.speak(u);
         // Chrome drops a speak() that comes right after cancel(); iPhones sometimes ignore one. Try once more.
-        if (retry) setTimeout(function () {
-          if (tok === sayTok && !ok && !TTS.speaking) { try { TTS.cancel(); } catch (e) {} setTimeout(function () { go(false); }, 80); }
+        if (tries > 0) setTimeout(function () {
+          if (tok === sayTok && u === lastU && !started && !done && !TTS.speaking) {
+            done = true; try { TTS.cancel(); } catch (e) {} setTimeout(function () { go(tries - 1); }, 250);
+          }
         }, 1600);
-      } catch (e) {}
+      } catch (e) { talkingUntil = 0; }
     };
-    if (busy) setTimeout(function () { go(true); }, 120); else go(true);
+    // iPhones also drop a line spoken right after cancel(), so leave a longer gap there.
+    if (busy) setTimeout(function () { go(1); }, IOS ? 300 : 150); else go(1);
   }
-  function stopSpeech() { sayTok++; try { if (TTS) TTS.cancel(); } catch (e) {} }
+  function stopSpeech() { sayTok++; talkingUntil = 0; try { if (TTS) TTS.cancel(); } catch (e) {} }
 
   window.GameAudio = {
     ctx: getCtx,          // the shared AudioContext (created on first use)
@@ -192,6 +218,7 @@
     play: play,           // play(fn(ctx, startTime, dest), seconds)
     effect: effect,       // effect([{f, f2, at, dur, type, vol, lp} | {noise:true, at, dur, vol, lp, hp}])
     wake: wake,
+    isTalking: talking,   // true while read-aloud is speaking (don't wake audio then)
     say: say,
     stopSpeech: stopSpeech,
     setMuted: function (m) {

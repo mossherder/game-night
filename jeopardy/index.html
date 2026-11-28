@@ -181,7 +181,8 @@ if(AC){try{
     try{const p=ctx.decodeAudioData(b64buf(SND[k]),ok,bad);if(p&&p.then)p.then(ok,bad)}catch(e){bad()}
   }
 }catch(e){ctx=null}}
-function wake(){if(ctx&&ctx.state!=='running'&&!document.hidden){try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
+function wake(){if(window.GameAudio)return GameAudio.wake(); // shared engine leaves audio alone while the voice talks
+  if(ctx&&ctx.state!=='running'&&!document.hidden){try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}}
 function htmlStart(k,loop){
   try{const el=H[k]||(H[k]=new Audio(SND[k]));el.playsInline=true;el.loop=!!loop;el.muted=!!MUSIC[k]&&!music;
     el.currentTime=0;const p=el.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
@@ -225,6 +226,8 @@ function playLobby(){if(!playing||!$('ov').hidden||document.hidden)return;if(!is
 function stopLobby(){stop('lobby')}
 function stopMusic(){stop('think');stop('ddthink')}
 function sfx(k){start(k)}
+// how long the reveal sting lasts, so the answer is read after it rather than on top of it
+function revealMs(){return BUF.reveal?Math.min(2000,BUF.reveal.duration*1000+150):600}
 
 /* ---------- read-aloud ---------- */
 const TTS=window.speechSynthesis;
@@ -238,8 +241,8 @@ if(TTS){pickVoice();try{TTS.addEventListener('voiceschanged',pickVoice)}catch(e)
 /* Speaks right away (inside the tap, which iPhones need). If something was already talking,
    cancel it and wait a beat first: Chrome drops a speak() that comes right after cancel().
    If the voice never starts, try once more. */
-function say(text){
-  if(window.GameAudio)return GameAudio.say(text,{rate:.9}); // shared engine (../audio.js)
+function say(text,delay){
+  if(window.GameAudio)return GameAudio.say(text,{rate:.9,delay:delay||0}); // shared engine (../audio.js)
   if(!TTS)return;
   const tok=++sayTok;let busy=false;
   try{busy=TTS.speaking||TTS.pending;if(busy)TTS.cancel()}catch(e){}
@@ -303,7 +306,7 @@ function showClue(k,val,onlyTeam,isDD){
   thinkMusic(isDD);startTimer();
   $('rst').onclick=()=>{thinkMusic(isDD);startTimer()};
   $('rev').onclick=()=>{
-    stopTimer();stopMusic();say(sp||a);sfx('reveal');shown=true;
+    stopTimer();stopMusic();sfx('reveal');say(sp||a,revealMs());shown=true;
     $('card').innerHTML=`<div class="tag">${whoTag()}${esc(c.n)} · ${val}</div><div class="clue">${esc(q)}</div><div class="ans">${esc(a)}</div>
      <p>Did you get it right?</p>
      <div class="row"><button class="ok" id="yes">Yes! +${val}</button><button class="no" id="nope">No −${val}</button><button class="ghost" id="skip">Skip (no points)</button><button class="ghost" id="hear">Hear it again</button></div>`;
@@ -346,7 +349,7 @@ function finalRound(){
     thinkMusic();startTimer();
     $('frst').onclick=()=>{thinkMusic();startTimer()};
     $('frev').onclick=()=>{
-      stopTimer();stopMusic();say(FINAL.ans);sfx('reveal');
+      stopTimer();stopMusic();sfx('reveal');say(FINAL.ans,revealMs());
       $('card').innerHTML=`<div class="tag">Final round · ${esc(FINAL.cat)} · bet ${bet}</div><div class="clue">${esc(FINAL.clue)}</div><div class="ans">${esc(FINAL.ans)}</div>
        <p>Did you get it right?</p>
        <div class="row"><button class="ok" id="fy">Yes! +${bet}</button><button class="no" id="fn">No −${bet}</button></div>`;
