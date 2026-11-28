@@ -14,9 +14,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-/* Co-op path builder: board (with the troll's trail and the treasure) + face-down piece pile + whose-turn strip */
+/* Co-op path builder: board (with the dragon's trail and the treasure) + face-down piece pile + whose-turn strip */
 :root{--bg:#0b2216;--ink:#f1f7ea;--panel:#173d2b;--panel2:#22533b;--gold:#ffc93c;--coral:#ff6b57;--green:#2fd07a;
-  --cell:#215a43;--cell2:#1d513c;--troll:#8d7be0;--u:44px;--t:44px;--cols:9}
+  --cell:#215a43;--cell2:#1d513c;--troll:#8a2a1e;--u:44px;--t:44px;--cols:9}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 80% at 25% 0%,#1a5236 0%,var(--bg) 65%) fixed,var(--bg);color:var(--ink);
@@ -102,7 +102,7 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:0 10
 .reveal{position:absolute;inset:0;background:#123a27;border:3px solid var(--gold);border-radius:16px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;align-content:center;align-items:center;column-gap:clamp(10px,2vw,20px);row-gap:clamp(4px,1.4vh,10px);text-align:left;padding:10px clamp(10px,2vw,20px);animation:pop .25s ease-out;z-index:5;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .reveal[hidden]{display:none}
 .reveal .piece{grid-row:1/4;align-self:center;width:clamp(64px,min(30vh,22vw),140px);aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 3px var(--gold)}
-.reveal .piece.trollp{background:radial-gradient(circle,#4a3a8a,#24194f);padding:6%}
+.reveal .piece.trollp{background:radial-gradient(circle at 50% 45%,#4a1410,#120403 75%);padding:4%}
 .reveal .piece svg{width:100%;height:100%;display:block}
 .reveal h2{margin:0;font:400 clamp(18px,min(3.2vw,6vh),30px)/1.05 Bungee,sans-serif;color:var(--gold)}
 .reveal .row{justify-content:flex-start}
@@ -191,7 +191,7 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()
    6x6 board. The path starts off the left of the top-left square and has to leave the bottom-right
    square to the right, into the treasure chest, after passing over all 3 keys. Pieces always join on
    to the end of the path: a straight piece keeps going, a turn piece turns left or right (you pick).
-   A piece that can't be used goes back into the pile. 7 troll pieces walk Grumble down his trail;
+   A piece that can't be used goes back into the pile. 7 dragon pieces walk Grumble down his trail;
    if he reaches the chest first, he keeps the treasure. */
 const N=6,END=N*N-1,STEPS=7,COUNTS={straight:12,turn:24,troll:7};
 const DIRS={N:[-1,0],E:[0,1],S:[1,0],W:[0,-1]},OPP={N:'S',S:'N',E:'W',W:'E'},
@@ -261,14 +261,30 @@ const CHEST=`<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="
 const START=`<svg viewBox="0 0 60 100" aria-hidden="true"><rect x="10" y="14" width="5" height="76" rx="2" fill="#6b4626"/>
  <path d="M15 16h34l-8 10 8 10H15z" fill="#ff6b57"/><text x="30" y="31" font-family="Bungee,sans-serif" font-size="11" fill="#fff" text-anchor="middle">GO</text>
  <path d="M22 62h26m-9-9 9 9-9 9" stroke="#ffc93c" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/* Grumble: a scary dragon face (front view) — horns, glowing slit eyes, fangs, fire in his throat */
 function trollSVG(){return `<svg viewBox="0 0 100 100" aria-hidden="true">
- <path d="M22 46 4 26l26 10zM78 46l18-20-26 10z" fill="#7563c9"/>
- <path d="M34 30Q34 6 46 20Q50 2 56 20Q66 6 66 30z" fill="#ff8a3d"/>
- <ellipse cx="50" cy="58" rx="33" ry="31" fill="#8d7be0"/>
- <path d="M29 44l16 5M71 44l-16 5" stroke="#33246a" stroke-width="5" stroke-linecap="round"/>
- <circle cx="40" cy="55" r="7.5" fill="#fff"/><circle cx="60" cy="55" r="7.5" fill="#fff"/><circle cx="41" cy="56" r="3.8" fill="#1d1238"/><circle cx="59" cy="56" r="3.8" fill="#1d1238"/>
- <ellipse cx="50" cy="67" rx="9" ry="7" fill="#ab9df2"/><circle cx="31" cy="70" r="4" fill="#ff7aa8" opacity=".45"/><circle cx="69" cy="70" r="4" fill="#ff7aa8" opacity=".45"/>
- <path d="M33 77Q50 92 67 77Q50 83 33 77z" fill="#33246a"/><path d="M42 80l3-7 3 8zM55 81l3-8 3 7z" fill="#fff"/></svg>`}
+ <defs>
+  <linearGradient id="gHide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3e4d2c"/><stop offset=".5" stop-color="#1f2917"/><stop offset="1" stop-color="#0a0e07"/></linearGradient>
+  <linearGradient id="gHorn" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4a3a2a"/><stop offset=".6" stop-color="#b9a585"/><stop offset="1" stop-color="#efe4c8"/></linearGradient>
+  <radialGradient id="gEye" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff7b0"/><stop offset=".45" stop-color="#ffc21a"/><stop offset="1" stop-color="#c23a00"/></radialGradient>
+  <radialGradient id="gFire" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#ffe066"/><stop offset=".45" stop-color="#ff6a00"/><stop offset="1" stop-color="#4a0700"/></radialGradient>
+ </defs>
+ <path d="M31 31C22 19 13 10 2 5C10 14 16 25 23 38Z M 69 31 C 78 19 87 10 98 5 C 90 14 84 25 77 38 Z" fill="url(#gHorn)"/>
+ <path d="M40 25C38 14 34 7 27 2C30 11 32 20 32 29Z M 60 25 C 62 14 66 7 73 2 C 70 11 68 20 68 29 Z" fill="url(#gHorn)" opacity=".85"/>
+ <path d="M18 44 2 41 16 49 3 54 20 54 8 62 26 58 17 67 33 61Z M 82 44 98 41 84 49 97 54 80 54 92 62 74 58 83 67 67 61 Z" fill="#1a2212" stroke="#0a0e06" stroke-width=".8"/>
+ <path d="M50 19C64 19 76 25 80 35L84 44C82 52 73 56 67 60L64 71Q67 76 62 78L62 90Q50 97 38 90L38 78Q33 76 36 71L33 60C27 56 18 52 16 44L20 35C24 25 36 19 50 19Z" fill="url(#gHide)"/>
+ <path d="M50 24 44 34 46 60 42 70 50 74 58 70 54 60 56 34Z" fill="#4f6136" opacity=".55"/>
+ <g fill="none" stroke="#070b04" stroke-width="1.1" opacity=".75">
+  <path d="M43 27q3.5 3 7 0q3.5 3 7 0M40 31q3.3 3 6.6 0q3.4 3 6.8 0q3.3 3 6.6 0M44 51q3 2.6 6 0q3 2.6 6 0M43 56q3.5 3 7 0q3.5 3 7 0M44 62q3 2.6 6 0q3 2.6 6 0M45 67q2.5 2.2 5 0q2.5 2.2 5 0M25 49q3 2.5 6 0M69 49q3 2.5 6 0M29 54q3 2.5 6 0M65 54q3 2.5 6 0"/></g>
+ <ellipse cx="34" cy="42.5" rx="11" ry="6.5" fill="#ff8a00" opacity=".3"/><ellipse cx="66" cy="42.5" rx="11" ry="6.5" fill="#ff8a00" opacity=".3"/>
+ <path d="M24 40Q33 37 42.5 45.5Q32 47 24 40Z M 76 40 Q 67 37 57.5 45.5 Q 68 47 76 40 Z" fill="url(#gEye)"/>
+ <ellipse cx="34.5" cy="42.6" rx="1.2" ry="3.4" fill="#120202"/><ellipse cx="65.5" cy="42.6" rx="1.2" ry="3.4" fill="#120202"/>
+ <path d="M17 37 44 43 40 32Z M 83 37 56 43 60 32 Z M22 34 12 25 28 32Z M 78 34 88 25 72 32 Z" fill="#0b1007"/>
+ <path d="M39.5 73Q41.5 68 46 72Q43 75.5 39.5 73Z M 60.5 73 Q 58.5 68 54 72 Q 57 75.5 60.5 73 Z" fill="#030502"/>
+ <path d="M37.5 79Q50 84.5 62.5 79L60.5 90Q50 95.5 39.5 90Z" fill="url(#gFire)"/>
+ <g fill="#efe5c6"><path d="M38 79.3 40.6 88.5 42.6 81ZM57.4 81 59.4 88.5 62 79.3ZM45 82 46.4 85.6 47.8 82.6ZM52.2 82.6 53.6 85.6 55 82Z"/>
+  <path d="M41 90.4 43.2 83.6 45.4 91.6ZM54.6 91.6 56.8 83.6 59 90.4Z"/></g>
+</svg>`}
 const ARROW=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${ROT[d]}deg)"><path d="M12 20V5M5 11l7-7 7 7" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* ---------- the kids (same four as Jeopardy) ---------- */
@@ -281,17 +297,47 @@ const SFX={
   flip:[{f:500,f2:1000,dur:.13,type:'triangle',vol:.22},{noise:true,dur:.08,vol:.08,hp:2500}],
   place:[{f:330,f2:170,dur:.2,type:'triangle',vol:.4},{noise:true,dur:.06,vol:.18,lp:1800}],
   key:[784,988,1175,1568].map((f,i)=>({f,at:i*.09,dur:.32,type:'triangle',vol:.22})),
-  // two heavy footsteps, then a growl (a buzzy low voice with a wobble, filtered so it's not harsh)
-  troll:[{noise:true,dur:.16,vol:.5,lp:900},{f:240,f2:110,dur:.18,type:'triangle',vol:.45},
-         {noise:true,at:.3,dur:.16,vol:.5,lp:900},{f:230,f2:100,at:.3,dur:.18,type:'triangle',vol:.45},
-         {f:210,f2:150,at:.6,dur:.75,type:'sawtooth',vol:.28,lp:1400},{f:213,f2:148,at:.6,dur:.75,type:'square',vol:.12,lp:900},
-         {f:105,f2:75,at:.6,dur:.75,type:'sawtooth',vol:.2,lp:700}],
   nope:[{f:392,dur:.18,type:'triangle',vol:.24},{f:277,at:.2,dur:.35,type:'triangle',vol:.24}],
   turn:[{f:660,dur:.12,vol:.18},{f:990,at:.1,dur:.18,vol:.18}],
   win:[523,659,784,1047,0,784,1047,1319].map((f,i)=>f&&{f,at:i*.13,dur:.4,type:'triangle',vol:.24}).filter(Boolean),
   lose:[392,370,349,294].map((f,i)=>({f,f2:f*.96,at:i*.4,dur:i===3?.9:.42,type:'sawtooth',vol:.16,lp:1600}))
 };
-function sfx(k){if(A&&sound)A.effect(SFX[k])}
+function sfx(k){if(!A||!sound)return;if(k==='troll')A.play(dragonSound,2.6);else A.effect(SFX[k])}
+/* Grumble's sound: a heavy stomp, a rattlesnake rattle, then a big roar. Built from noise + oscillators
+   (no sound files), with most of the energy above 250 Hz so phone speakers carry it. */
+function dragonSound(c,t,dest){
+  const len=c.sampleRate*2,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const noise=(at,dur)=>{const s=c.createBufferSource();s.buffer=buf;s.start(at,Math.random()*.5);s.stop(at+dur);return s};
+  const filt=(type,f,q)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;if(q)b.Q.value=q;return b};
+  // stomp: a low thud
+  {const n=noise(t,.3),lp=filt('lowpass',700),g=c.createGain();
+   g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);n.connect(lp).connect(g).connect(dest);
+   const o=c.createOscillator(),og=c.createGain();o.type='triangle';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(70,t+.25);
+   og.gain.setValueAtTime(.4,t);og.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(og).connect(dest);o.start(t);o.stop(t+.3)}
+  // rattle: fast dry clicks (~55 per second) that swell and fade
+  {const t0=t+.2,dur=.9,n=noise(t0,dur+.05),hp=filt('highpass',3500),bp=filt('bandpass',6500,.8),g=c.createGain();
+   g.gain.setValueAtTime(0,t0);
+   for(let x=0;x<dur;x+=1/55){const sw=Math.sin(Math.PI*Math.min(1,x/dur*1.15))*.55+.1;
+     g.gain.setValueAtTime(sw,t0+x);g.gain.linearRampToValueAtTime(sw*.06,t0+x+.011)}
+   g.gain.setValueAtTime(0,t0+dur);n.connect(hp).connect(bp).connect(g).connect(dest)}
+  // roar: rough throat (two detuned saws, distorted) + breathy rasp, through mouth-like filters, with a growl flutter
+  {const t0=t+1,dur=1.5,mix=c.createGain(),env=c.createGain(),flut=c.createGain();
+   const pitch=[[0,95],[.35,150],[.9,125],[dur,62]];
+   [1,1.013].forEach(m=>{const o=c.createOscillator();o.type='sawtooth';
+     pitch.forEach(([x,f],i)=>i?o.frequency.exponentialRampToValueAtTime(f*m,t0+x):o.frequency.setValueAtTime(f*m,t0));
+     o.connect(mix);o.start(t0);o.stop(t0+dur+.05)});
+   const rasp=noise(t0,dur+.05),rb=filt('bandpass',900,.7),rg=c.createGain();rg.gain.value=1.4;rasp.connect(rb).connect(rg).connect(mix);
+   const sh=c.createWaveShaper(),curve=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;curve[i]=Math.tanh(x*4)}sh.curve=curve;
+   mix.gain.value=.5;mix.connect(sh);
+   flut.gain.value=.7;const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.setValueAtTime(22,t0);lfo.frequency.linearRampToValueAtTime(14,t0+dur);
+   lg.gain.value=.3;lfo.connect(lg).connect(flut.gain);lfo.start(t0);lfo.stop(t0+dur+.05);
+   const out=c.createGain();out.gain.value=.4;
+   [[480,2,1],[1100,3,.7],[2500,4,.35]].forEach(([f,q,v])=>{const b=filt('bandpass',f,q),bg=c.createGain();bg.gain.value=v;sh.connect(b).connect(bg).connect(flut)});
+   const body=filt('lowpass',3200);sh.connect(body).connect(flut);
+   env.gain.setValueAtTime(.0001,t0);env.gain.exponentialRampToValueAtTime(1,t0+.25);env.gain.setValueAtTime(1,t0+.8);env.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+   flut.connect(env).connect(out).connect(dest)}
+}
 function say(t,o){if(A&&sound)A.say(t,Object.assign({pitch:1.1},o))}
 let lock=null;
 async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
@@ -363,9 +409,8 @@ function reveal(i){
     const lost=S.troll>=STEPS;if(lost)S.over='lose';
     save();drawBoard();drawPile();
     const steps=STEPS-S.troll;
-    say(lost?'Oh no! Grumble got to the treasure!':'Uh oh! Grumble the troll stomps closer!');
     showReveal(`<div class="piece trollp">${trollSVG()}</div><h2>${lost?'Grumble got there!':'Grumble stomps closer!'}</h2>
-      <p>${lost?'The troll reached the treasure first.':steps===1?'Just 1 more step and he gets the treasure. Hurry!':`${steps} more steps and he gets the treasure.`}</p>
+      <p>${lost?'The dragon reached the treasure first.':steps===1?'Just 1 more step and he gets the treasure. Hurry!':`${steps} more steps and he gets the treasure.`}</p>
       <div class="row"><button class="gold" id="go">${lost?'Oh no…':`${nextName()}'s turn ➜`}</button></div>`);
     $('go').onclick=()=>{hideReveal();if(lost)endGame();else nextTurn()};
     $('go').focus();
@@ -430,7 +475,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 function setup(){
   const resume=loadSaved();
   $('card').innerHTML=`<div class="big">Treasure Trek</div>
-   <p>Everybody is on the same team! Build a path through the forest to the treasure chest and pick up all 3 keys on the way, before Grumble the troll stomps down his trail and grabs it.</p>
+   <p>Everybody is on the same team! Build a path through the forest to the treasure chest and pick up all 3 keys on the way, before Grumble the dragon stomps down his trail and grabs it.</p>
    <div class="names">${names.map((n,i)=>`<div>${avatar(i)}<input id="kn${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"></div>`).join('')}</div>
    <div class="row">${resume?`<button class="gold" id="cont">Continue game (${resume.got.length} of 3 keys)</button><button class="ghostb" id="start">Start a new game</button>`:'<button class="gold" id="start">Start the game</button>'}</div>
    <p class="small">Volume up! Tap a kid at the bottom to change whose turn it is.</p>`;
@@ -454,7 +499,7 @@ function endGame(){
   else say('Grumble got the treasure. Try again!');
   $('card').innerHTML=`<div class="big">${win?'You got the treasure!':'Grumble got it!'}</div>
     <div class="endart">${win?names.map((n,i)=>avatar(i)).join('')+CHEST:trollSVG()+CHEST}</div>
-    <p>${win?'Great teamwork! You found all 3 keys and beat the troll.':'The troll reached the chest first. Want to try again?'}</p>
+    <p>${win?'Great teamwork! You found all 3 keys and beat the dragon.':'The dragon reached the chest first. Want to try again?'}</p>
     <div class="row"><button class="gold" id="again">Play again</button><button class="ghostb" id="look">Look at the board</button></div>`;
   $('ov').hidden=false;
   $('again').onclick=()=>{newGame();begin()};
@@ -474,7 +519,7 @@ function rules(){
     <li><b>Path piece:</b> it goes on the glowing square at the end of the path. A straight piece keeps going. A turn piece turns, and you choose which way.</li>
     <li>Don't like your piece? Tap <b>Put it back</b> and it goes back in the pile. A piece that can't go on the end of the path goes back too.</li>
     <li>Run the path over all 3 <b>keys</b>, then into the <b>treasure chest</b> in the bottom corner.</li>
-    <li><b>Troll piece:</b> Grumble stomps one step down his trail. If he reaches the chest first, he keeps the treasure!</li>
+    <li><b>Dragon piece:</b> Grumble stomps one step down his trail. If he reaches the chest first, he keeps the treasure!</li>
    </ul>
    <div class="row"><button class="gold" id="ok">Got it</button></div>`;
   $('ov').hidden=false;$('ok').onclick=()=>{$('ov').hidden=true;if(!playing)setup()};
