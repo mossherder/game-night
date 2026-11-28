@@ -116,6 +116,7 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:6px 10px;mi
 <div class="rot"><svg width="90" height="90" viewBox="0 0 90 90" fill="none" stroke="#ffc93c" stroke-width="5" stroke-linecap="round"><rect x="28" y="10" width="34" height="58" rx="6"/><path d="M14 52a32 32 0 0 0 28 26M10 46l4 6 6-4"/></svg><b>Turn your phone sideways</b><span>Jeopardy plays in landscape.</span></div>
 <div id="ov" class="ov" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
 
+<script src="../audio.js"></script>
 <script>
 {
 const CATS=[
@@ -169,7 +170,7 @@ const BUF={},BAD={},NOW={},WANT={},H={};
 try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
 function b64buf(uri){const s=atob(uri.slice(uri.indexOf(',')+1)),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
 if(AC){try{
-  ctx=new AC();mGain=ctx.createGain();sGain=ctx.createGain();mGain.gain.value=music?1:0;
+  ctx=(window.GameAudio&&GameAudio.ctx())||new AC();mGain=ctx.createGain();sGain=ctx.createGain();mGain.gain.value=music?1:0;
   mGain.connect(ctx.destination);sGain.connect(ctx.destination);
   for(const k in SND){
     let got=false;
@@ -206,7 +207,7 @@ function silentWav(){const n=4000,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o
 const OLD_IOS=ctx&&!navigator.audioSession&&(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 function onGesture(){
   wake();
-  if(OLD_IOS&&!document.hidden){try{if(!keepAlive){keepAlive=new Audio(silentWav());keepAlive.loop=true;keepAlive.playsInline=true}
+  if(OLD_IOS&&!window.GameAudio&&!document.hidden){try{if(!keepAlive){keepAlive=new Audio(silentWav());keepAlive.loop=true;keepAlive.playsInline=true}
     if(keepAlive.paused){const p=keepAlive.play();if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
 }
 ['touchend','pointerup','click','keydown'].forEach(t=>document.addEventListener(t,onGesture,true));
@@ -236,6 +237,7 @@ if(TTS){pickVoice();try{TTS.addEventListener('voiceschanged',pickVoice)}catch(e)
    cancel it and wait a beat first: Chrome drops a speak() that comes right after cancel().
    If the voice never starts, try once more. */
 function say(text){
+  if(window.GameAudio)return GameAudio.say(text,{rate:.9}); // shared engine (../audio.js)
   if(!TTS)return;
   const tok=++sayTok;let busy=false;
   try{busy=TTS.speaking||TTS.pending;if(busy)TTS.cancel()}catch(e){}

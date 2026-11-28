@@ -179,6 +179,7 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:4px 6px;min
 <footer id="turns" class="turns" aria-label="Whose turn"></footer>
 <div id="ov" class="ov" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
 
+<script src="../audio.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -297,38 +298,28 @@ function avatar(i){
    <path d="M43 59 Q50 66 57 59 Z" fill="#fff" stroke="#6a2b1d" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
 
-/* ---------- sound (made on the fly, no files) ---------- */
-try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-let AC=null;
-function ac(){
-  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
-  if(AC&&AC.state!=='running'&&!document.hidden){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
-  return AC;
-}
-function tone(f,t0,dur,type,vol,f2){
-  const a=ac();if(!a)return;
-  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
-  o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
-  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.05);
-}
+/* ---------- sound: effects and read-aloud go through the shared engine (../audio.js),
+   which keeps audio awake on phones. Effects sit in the 200 Hz+ range so phone speakers play them. ---------- */
+const A=window.GameAudio;
 const SFX={
-  flip:()=>tone(420,0,.14,'triangle',.16,900),
-  place:()=>{tone(200,0,.18,'sine',.35,100);tone(700,.02,.08,'triangle',.08)},
-  key:()=>[784,988,1175,1568].forEach((f,i)=>tone(f,i*.09,.3,'triangle',.18)),
-  troll:()=>{tone(95,0,.22,'square',.16,50);tone(90,.32,.22,'square',.16,48);tone(150,.62,.7,'sawtooth',.1,70)},
-  nope:()=>{tone(392,0,.18,'triangle',.18);tone(277,.2,.35,'triangle',.18)},
-  turn:()=>{tone(660,0,.12,'sine',.12);tone(990,.1,.18,'sine',.12)},
-  win:()=>[523,659,784,1047,0,784,1047,1319].forEach((f,i)=>f&&tone(f,i*.13,.4,'triangle',.2)),
-  lose:()=>[392,370,349,294].forEach((f,i)=>tone(f,i*.4,i===3?.9:.42,'sawtooth',.09,f*.96))
+  flip:[{f:500,f2:1000,dur:.13,type:'triangle',vol:.22},{noise:true,dur:.08,vol:.08,hp:2500}],
+  place:[{f:330,f2:170,dur:.2,type:'triangle',vol:.4},{noise:true,dur:.06,vol:.18,lp:1800}],
+  key:[784,988,1175,1568].map((f,i)=>({f,at:i*.09,dur:.32,type:'triangle',vol:.22})),
+  // two heavy footsteps, then a growl (a buzzy low voice with a wobble, filtered so it's not harsh)
+  troll:[{noise:true,dur:.16,vol:.5,lp:900},{f:240,f2:110,dur:.18,type:'triangle',vol:.45},
+         {noise:true,at:.3,dur:.16,vol:.5,lp:900},{f:230,f2:100,at:.3,dur:.18,type:'triangle',vol:.45},
+         {f:210,f2:150,at:.6,dur:.75,type:'sawtooth',vol:.28,lp:1400},{f:213,f2:148,at:.6,dur:.75,type:'square',vol:.12,lp:900},
+         {f:105,f2:75,at:.6,dur:.75,type:'sawtooth',vol:.2,lp:700}],
+  nope:[{f:392,dur:.18,type:'triangle',vol:.24},{f:277,at:.2,dur:.35,type:'triangle',vol:.24}],
+  turn:[{f:660,dur:.12,vol:.18},{f:990,at:.1,dur:.18,vol:.18}],
+  win:[523,659,784,1047,0,784,1047,1319].map((f,i)=>f&&{f,at:i*.13,dur:.4,type:'triangle',vol:.24}).filter(Boolean),
+  lose:[392,370,349,294].map((f,i)=>({f,f2:f*.96,at:i*.4,dur:i===3?.9:.42,type:'sawtooth',vol:.16,lp:1600}))
 };
-function sfx(k){if(sound)try{SFX[k]()}catch(e){}}
-const TTS=window.speechSynthesis;
-function say(t){if(!sound||!TTS)return;try{TTS.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1;u.pitch=1.1;TTS.speak(u)}catch(e){}}
-function primeSpeech(){if(!TTS)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;TTS.speak(u)}catch(e){}}
+function sfx(k){if(A&&sound)A.effect(SFX[k])}
+function say(t,o){if(A&&sound)A.say(t,Object.assign({pitch:1.1},o))}
 let lock=null;
 async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){ac();if(playing)keepAwake()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing)keepAwake()});
 
 /* ---------- drawing ---------- */
 function drawBoard(){
@@ -384,7 +375,7 @@ const nextName=()=>esc(names[(S.turn+1)%4]);
 
 function pick(i){
   if(busy||S.over||!S.slots[i])return;
-  busy=true;ac();sfx('flip');
+  busy=true;sfx('flip');
   const el=$('pile').querySelector(`[data-i="${i}"]`);if(el)el.classList.add('flip');
   $('pile').classList.add('wait');
   setTimeout(()=>reveal(i),360);
@@ -455,9 +446,8 @@ function place(exit){
 function nextTurn(){
   S.turn=(S.turn+1)%4;busy=false;save();
   drawPile();drawBanner();drawTurns();sfx('turn');
-  setTimeout(()=>say(names[S.turn]+"'s turn"),gotSpeechDelay());
+  say(names[S.turn]+"'s turn");
 }
-const gotSpeechDelay=()=>TTS&&TTS.speaking?900:0;
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1500)}
 
 /* ---------- start / end ---------- */
@@ -478,8 +468,8 @@ function readNames(){
 }
 function begin(){
   pending=null;busy=false;playing=true;hideReveal();$('ov').hidden=true;
-  ac();primeSpeech();keepAwake();save();drawAll();sfx('turn');
-  setTimeout(()=>say(names[S.turn]+"'s turn"),300);
+  keepAwake();save();drawAll();sfx('turn');
+  say(names[S.turn]+"'s turn");
 }
 function endGame(){
   const win=S.over==='win';busy=true;
@@ -536,7 +526,7 @@ $('board').onclick=e=>{
 };
 $('reveal').onclick=e=>{if(e.target.closest('#back')){putBack();return}const a=e.target.closest('.dir');if(a&&!a.disabled)place(a.dataset.exit)};
 $('turns').onclick=e=>{const b=e.target.closest('.kid');if(!b||!S)return;S.turn=+b.dataset.i;save();drawTurns();if(!S.over)drawBanner(lastSub)};
-$('snd').onclick=()=>{sound=!sound;$('snd').innerHTML=sound?'Sound<span class="wide">: on</span>':'<s>Sound</s><span class="wide">: off</span>';$('snd').setAttribute('aria-pressed',sound);if(!sound&&TTS)try{TTS.cancel()}catch(e){};if(sound)ac()};
+$('snd').onclick=()=>{sound=!sound;$('snd').innerHTML=sound?'Sound<span class="wide">: on</span>':'<s>Sound</s><span class="wide">: off</span>';$('snd').setAttribute('aria-pressed',sound);if(A)A.setMuted(!sound)};
 $('rules').onclick=rules;
 $('new').onclick=setup;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden&&playing&&!S.over)$('ov').hidden=true});

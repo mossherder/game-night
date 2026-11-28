@@ -165,6 +165,7 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;pad
 </div></div>
 <div class="burst" id="burst"></div>
 
+<script src="../audio.js"></script>
 <script>
 // ---------- players ----------
 // Fixed 4 players in turn order. Edit these names, or tap a name on the scorecard to rename it
@@ -426,23 +427,14 @@ function showEnd() {
   sfxFanfare();
 }
 
-// ---------- sound (tiny Web Audio effects, no files) ----------
-let ac;
-function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } }
-function click(t, f, len, vol) {
-  const a = ac, o = a.createOscillator(), g = a.createGain();
-  o.type = 'triangle'; o.frequency.value = f;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-  o.connect(g).connect(a.destination); o.start(t); o.stop(t + len);
-}
+// ---------- sound: tiny effects played through the shared engine (../audio.js), which keeps audio awake on phones ----------
 function sfxRoll(dur) {
-  const a = audio(); if (!a) return;
-  const n = Math.max(3, Math.round(dur / 55));
-  for (let k = 0; k < n; k++) click(a.currentTime + k * 0.055 + Math.random() * 0.02, 900 + Math.random() * 900, 0.04, 0.12);
+  const n = Math.max(3, Math.round(dur / 55)), parts = [];
+  for (let k = 0; k < n; k++) parts.push({ f: 900 + Math.random() * 900, at: k * 0.055 + Math.random() * 0.02, dur: 0.05, type: 'triangle', vol: 0.12 });
+  if (window.GameAudio) GameAudio.effect(parts);
 }
 function sfxFanfare() {
-  const a = audio(); if (!a) return;
-  [523, 659, 784, 1047].forEach((f, k) => click(a.currentTime + k * 0.12, f, 0.35, 0.2));
+  if (window.GameAudio) GameAudio.effect([523, 659, 784, 1047].map((f, k) => ({ f, at: k * 0.12, dur: 0.35, type: 'triangle', vol: 0.2 })));
 }
 
 // ---------- start ----------
