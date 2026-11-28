@@ -25,18 +25,20 @@ header{text-align:center;padding:clamp(24px,8vh,72px) 0 clamp(20px,5vh,40px)}
 h1{font:400 clamp(40px,11vw,88px)/1 Bungee,sans-serif;margin:0;color:var(--gold);text-shadow:0 4px 0 #000,0 0 40px rgba(255,201,60,.25)}
 header p{margin:10px 0 0;color:var(--muted);font-size:clamp(16px,2.4vw,20px);font-weight:500}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-.game{display:grid;grid-template-rows:auto 1fr;text-decoration:none;color:inherit;background:var(--panel);border-radius:18px;overflow:hidden;
-  box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}
-.game:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.game{display:grid;grid-template-rows:auto 1fr;text-decoration:none;color:inherit;border-radius:20px;overflow:hidden;padding:10px 10px 0;
+  background:linear-gradient(180deg,#2a3cb8,#1a2780);border:2px solid rgba(255,201,60,.7);
+  box-shadow:0 0 0 4px rgba(255,201,60,.12),0 14px 36px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.25);
+  transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;-webkit-tap-highlight-color:transparent}
+.game:hover{transform:translateY(-3px);border-color:var(--gold);box-shadow:0 0 0 5px rgba(255,201,60,.22),0 18px 44px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.25)}
 .game:active{transform:scale(.98)}
 .game:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.art{aspect-ratio:16/9;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:10px;background:#000}
+.art{aspect-ratio:16/9;border-radius:12px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:10px;background:#000}
 .art span{display:grid;place-items:center;border-radius:5px;background:radial-gradient(120% 90% at 50% 20%,#1f3ae0,var(--blue) 55%,var(--blue2));
   color:var(--gold);font:400 clamp(13px,2.6vw,20px)/1 Bungee,sans-serif;text-shadow:0 2px 0 #000}
 .art span.off{background:#0a134f;color:transparent;text-shadow:none}
-.info{padding:14px 18px 18px}
+.info{padding:14px 8px 16px}
 .info h2{margin:0;font:400 26px/1.1 Bungee,sans-serif;color:var(--gold)}
-.info p{margin:6px 0 0;color:var(--muted);font-weight:500}
+.info p{margin:6px 0 0;color:#d6dcff;font-weight:500}
 @media(prefers-reduced-motion:reduce){.game{transition:none}.game:hover{transform:none}}
 </style>
 </head>
