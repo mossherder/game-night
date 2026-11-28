@@ -42,22 +42,24 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;pad
 .turn{text-align:center}
 .turn .who{font:400 clamp(22px,min(4.4vw,7vh),56px)/1.05 Bungee,sans-serif;color:var(--pc,var(--gold));text-shadow:0 3px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .turn .hint{color:var(--muted);font-weight:600;font-size:clamp(13px,min(1.7vw,3vh),22px);margin-top:4px;min-height:1.3em}
-.dice{--die:min(7.4vw,17vh);display:flex;justify-content:center;align-items:center;gap:calc(var(--die)*.18);flex-wrap:nowrap}
-.die{position:relative;width:var(--die);height:var(--die);border-radius:18%;padding:0;background:linear-gradient(160deg,#fff,#e4e7f5);
+.diceWrap{display:grid;min-height:0}
+/* The dice tray: a felt rectangle the dice get thrown across. Dice are placed with transforms
+   (x, y, spin) measured from the tray's top-left corner. */
+.tray{--die:min(4.6vw,10vh);position:relative;min-height:calc(var(--die)*2.6);border-radius:18px;overflow:hidden;
+  background:radial-gradient(120% 100% at 50% 30%,#1d7a52,#11573a 60%,#0b3f2a);
+  box-shadow:inset 0 0 0 6px #5b3a1e,inset 0 0 0 9px #3b2412,inset 0 10px 30px rgba(0,0,0,.45)}
+.die{position:absolute;left:0;top:0;width:var(--die);height:var(--die);border-radius:18%;background:linear-gradient(160deg,#fff,#e4e7f5);
   box-shadow:0 calc(var(--die)*.07) 0 #9aa2cc,0 calc(var(--die)*.12) calc(var(--die)*.2) rgba(0,0,0,.55);
-  display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--die)*.14);transition:transform .15s ease,box-shadow .15s ease}
+  display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--die)*.14);transition:box-shadow .15s ease,background .15s ease;will-change:transform}
 .die i{width:72%;aspect-ratio:1;border-radius:50%;background:#14183a;place-self:center;visibility:hidden}
 .die i.on{visibility:visible}
 .die.blank{background:linear-gradient(160deg,#3a4699,#26307a);box-shadow:0 calc(var(--die)*.07) 0 #121a55,0 calc(var(--die)*.12) calc(var(--die)*.2) rgba(0,0,0,.55)}
 .die.blank::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:400 calc(var(--die)*.5)/1 Bungee,sans-serif;color:rgba(255,255,255,.35)}
-.die.held{transform:translateY(calc(var(--die)*-.14));background:linear-gradient(160deg,#fff4cf,#ffd866);
-  box-shadow:0 0 0 calc(var(--die)*.06) var(--gold),0 calc(var(--die)*.12) calc(var(--die)*.25) rgba(255,201,60,.45)}
+.die.held{background:linear-gradient(160deg,#fff4cf,#ffd866);
+  box-shadow:0 0 0 calc(var(--die)*.07) var(--gold),0 calc(var(--die)*.12) calc(var(--die)*.25) rgba(255,201,60,.5)}
 .die.held i{background:#3a2600}
-.die .tag{position:absolute;left:50%;top:calc(100% + var(--die)*.12);transform:translateX(-50%);font:400 calc(var(--die)*.17)/1 Bungee,sans-serif;color:var(--gold);visibility:hidden;white-space:nowrap}
+.die .tag{position:absolute;left:50%;top:calc(100% + var(--die)*.1);transform:translateX(-50%);font:400 calc(var(--die)*.2)/1 Bungee,sans-serif;color:var(--gold);text-shadow:0 2px 0 #000;visibility:hidden;white-space:nowrap}
 .die.held .tag{visibility:visible}
-.die.rolling{animation:tumble .32s linear infinite}
-@keyframes tumble{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(14deg) translateY(-8%)}50%{transform:rotate(-6deg) translateY(2%)}75%{transform:rotate(-14deg) translateY(-6%)}100%{transform:rotate(0) translateY(0)}}
-.diceWrap{display:grid;place-items:center;min-height:0}
 
 .controls{display:grid;gap:8px}
 .roll{background:linear-gradient(180deg,#ffd75e,#f2a900);color:#2a1d00;font:400 clamp(20px,min(3.4vw,6vh),44px)/1 Bungee,sans-serif;
@@ -124,12 +126,12 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;pad
 @media (orientation:portrait){
   main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   .play{grid-template-rows:auto auto auto}
-  .dice{--die:min(14vw,9vh)}
+  .tray{--die:min(10vw,6.5vh);height:26vh}
   .sheet{font-size:clamp(11px,min(3.2vw,2.1vh),22px)}
   .top h1{display:none}
 }
 @media (prefers-reduced-motion:reduce){
-  .die.rolling,.opt{animation:none}
+  .opt{animation:none}
   .burst i{display:none}
 }
 </style>
@@ -149,7 +151,7 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;pad
 <main>
   <section class="play" id="play">
     <div class="turn"><div class="who" id="who"></div><div class="hint" id="hint"></div></div>
-    <div class="diceWrap"><div class="dice" id="dice"></div></div>
+    <div class="diceWrap"><div class="tray" id="dice"></div></div>
     <div class="controls">
       <button class="roll" id="roll">Roll</button>
       <div class="pips" id="pips" aria-hidden="true"></div>
@@ -272,30 +274,85 @@ function roll() {
   if (rolling || S.over || S.rollsLeft <= 0) return;
   if (S.held.every(Boolean)) { flashHint('All dice are held — tap a die to let it roll'); return; }
   rolling = true;
-  const final = S.dice.map((v, i) => (S.held[i] && S.rollsLeft < 3 ? v : d6()));
-  if (S.rollsLeft === 3) S.held = [false, false, false, false, false];
+  const first = S.rollsLeft === 3;
+  const final = S.dice.map((v, i) => (S.held[i] && !first ? v : d6()));
+  if (first) S.held = [false, false, false, false, false];
   const live = S.held.map((h) => !h);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const dur = reduce ? 0 : 650;
-  const t0 = performance.now(), game = S;
-  const els = [...$('dice').children];
-  els.forEach((el, i) => { if (live[i]) { el.classList.add('rolling'); el.classList.remove('blank'); } });
-  sfxRoll(dur);
-  (function tick() {
-    if (performance.now() - t0 < dur) {
-      els.forEach((el, i) => { if (live[i]) setFace(el, d6()); });
-      setTimeout(tick, 70);
-      return;
-    }
-    els.forEach((el) => el.classList.remove('rolling'));
+  const game = S, box = trayBox(), els = [...$('dice').children];
+
+  // Where every die ends up: held dice stay put, the rest land on free spots in the tray.
+  const from = S.pos && !first ? S.pos.map((q) => toPx(q, box)) : neatRow(box);
+  const to = from.map((q, i) => (live[i] ? null : q));
+  live.forEach((l, i) => { if (l) to[i] = freeSpot(to.filter(Boolean), box); });
+
+  let longest = 0;
+  els.forEach((el, i) => {
+    if (!live[i]) return;
+    el.classList.remove('blank', 'held');
+    if (reduce) return;
+    const dur = 900 + Math.random() * 350, delay = i * 45 + Math.random() * 90;
+    longest = Math.max(longest, dur + delay);
+    el.animate(throwFrames(to[i], box), { duration: dur, delay, easing: 'linear', fill: 'backwards' });
+    // flicker faces while the die is moving, settle on the real face just before it stops
+    const t0 = performance.now() + delay;
+    (function flick() {
+      if (S !== game) return;
+      const t = performance.now() - t0;
+      if (t < dur * 0.8) { if (t >= 0) setFace(el, d6()); setTimeout(flick, 85); }
+      else setFace(el, final[i]);
+    })();
+    place(el, to[i]);
+  });
+  $('hint').textContent = 'Rolling…';
+  sfxRoll(Math.max(longest, 400));
+  setTimeout(() => {
     rolling = false;
     if (S !== game) { retryUpdate(); return; } // a new game started mid-roll
-    S.dice = final; S.rollsLeft--;
+    S.dice = final; S.rollsLeft--; S.pos = to.map((q) => toFrac(q, box));
     save(); render();
     if (isYahtzee(S.dice)) celebrate();
     retryUpdate();
-  })();
+  }, reduce ? 0 : longest + 30);
 }
+
+// ---------- dice tray geometry ----------
+const rnd = (a, b) => a + Math.random() * (b - a);
+function trayBox() {
+  const t = $('dice'), d = t.firstElementChild.offsetWidth;
+  const W = t.clientWidth, H = t.clientHeight, m = d * 0.35;
+  // top-left corners stay inside [x0,x1] x [y0,y1]; extra room at the bottom for the HELD label
+  return { W, H, d, x0: m, x1: Math.max(m, W - d - m), y0: m, y1: Math.max(m, H - d * 1.45) };
+}
+const toPx = (q, b) => ({ x: b.x0 + q.fx * (b.x1 - b.x0), y: b.y0 + q.fy * (b.y1 - b.y0), r: q.r });
+const toFrac = (q, b) => ({ fx: b.x1 > b.x0 ? (q.x - b.x0) / (b.x1 - b.x0) : 0.5, fy: b.y1 > b.y0 ? (q.y - b.y0) / (b.y1 - b.y0) : 0.5, r: q.r });
+function neatRow(b) { // five dice lined up across the middle, before anything is rolled
+  const gap = Math.min(b.d * 0.4, (b.W - 5 * b.d) / 6), left = (b.W - 5 * b.d - 4 * gap) / 2;
+  return [0, 1, 2, 3, 4].map((i) => ({ x: left + i * (b.d + gap), y: (b.y0 + b.y1) / 2, r: 0 }));
+}
+function freeSpot(taken, b) { // a random spot that doesn't overlap the dice already placed
+  let best = null, bestGap = -1;
+  for (let k = 0; k < 150; k++) {
+    const q = { x: rnd(b.x0, b.x1), y: rnd(b.y0, b.y1), r: rnd(-35, 35) };
+    const gap = Math.min(Infinity, ...taken.map((t) => Math.hypot(t.x - q.x, t.y - q.y)));
+    if (gap >= b.d * 1.5) return q;
+    if (gap > bestGap) { best = q; bestGap = gap; }
+  }
+  return best;
+}
+const tf = (x, y, r, s = 1) => `translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`;
+function place(el, q) { el.style.transform = tf(q.x, q.y, q.r); }
+// Thrown in from the left edge: a hop through the air, a bounce, then it skids and spins to a stop.
+function throwFrames(to, b) {
+  const sy = rnd(b.y0, b.y1), sx = -b.d * rnd(1.3, 2.2);
+  const spin = to.r - 360 * Math.round(rnd(2, 4)) * (Math.random() < 0.5 ? -1 : 1);
+  const clampY = (y) => Math.min(b.H - b.d, Math.max(0, y));
+  const at = (f, wob = 0) => [sx + (to.x - sx) * f, clampY(sy + (to.y - sy) * f + wob), spin + (to.r - spin) * Math.min(1, f * 1.08)];
+  const k = [[0, 0, 0, 1], [0.28, 0.5, -b.d * 0.5, 1.22], [0.45, 0.74, 0, 1], [0.6, 0.86, -b.d * 0.15, 1.07], [0.74, 0.94, 0, 1], [0.88, 0.99, 0, 1]];
+  return [...k.map(([offset, f, wob, s]) => { const [x, y, r] = at(f, wob); return { offset, transform: tf(x, y, r, s), easing: 'ease-out' }; }),
+    { offset: 1, transform: tf(to.x, to.y, to.r) }];
+}
+
 function toggle(i) {
   if (rolling || S.over || S.rollsLeft === 3 || S.rollsLeft === 0) return;
   S.held[i] = !S.held[i]; save(); render();
@@ -356,9 +413,10 @@ function render() {
   $('who').textContent = S.over ? 'Game over' : `${S.names[p]}'s turn`;
   $('undo').disabled = !undoStack.length;
 
+  const box = trayBox(), spots = fresh || !S.pos ? neatRow(box) : S.pos.map((q) => toPx(q, box));
   [...$('dice').children].forEach((el, i) => {
-    if (!rolling) setFace(el, S.dice[i]);
-    el.classList.toggle('blank', fresh);
+    if (!rolling) { setFace(el, S.dice[i]); place(el, spots[i]); }
+    el.classList.toggle('blank', fresh && !rolling);
     el.classList.toggle('held', !fresh && S.held[i]);
     const v = fresh ? 'not rolled' : S.dice[i] + (S.held[i] ? ', held' : '');
     el.setAttribute('aria-label', `Die ${i + 1}: ${v}`);
@@ -462,6 +520,8 @@ addEventListener('keydown', (e) => {
 });
 S = load() || fresh();
 render();
+// keep the dice in the tray when the window changes size or the phone turns
+addEventListener('resize', () => { if (!rolling) render(); });
 if (S.over) showEnd();
 
 // ---------- updates ---------- (see common.js)
