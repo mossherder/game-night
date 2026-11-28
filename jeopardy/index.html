@@ -22,6 +22,10 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:40px;p
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px}
 h1{font:400 clamp(16px,3.2vw,30px)/1 Bungee,sans-serif;margin:0;color:var(--gold);white-space:nowrap}
+.brand{display:flex;align-items:center;gap:8px}
+.home{display:grid;place-items:center;width:40px;height:36px;border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;flex:none;-webkit-tap-highlight-color:transparent}
+.home:active{transform:scale(.94)}
+.home:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .tools{display:flex;gap:6px}
 .tools button{background:var(--panel);color:var(--ink);font-size:14px;min-height:36px;padding:4px 12px;white-space:nowrap}
 .tools #final{background:var(--gold);color:#2a1d00}
@@ -93,7 +97,10 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:6px 10px;mi
 </head>
 <body>
 <header class="top">
-  <h1>Jeopardy</h1>
+  <div class="brand">
+    <a class="home" href="../" aria-label="Back to Game Night" title="Back to Game Night"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1>Jeopardy</h1>
+  </div>
   <div class="tools">
     <button id="snd" aria-pressed="true">Music: on</button>
     <button id="undo">Undo</button>
