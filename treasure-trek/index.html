@@ -403,10 +403,7 @@ function reveal(i){
   const pic=kind==='straight'?tileSVG(h.from,fwd):tileSVG('S','E');
   if(!valid.length){
     sfx('nope');
-    // back into the pile, swapped somewhere random so nobody remembers where it is
-    const others=S.slots.map((k,j)=>k&&j!==i?j:-1).filter(j=>j>=0);
-    if(others.length){const j=others[Math.floor(Math.random()*others.length)];[S.slots[i],S.slots[j]]=[S.slots[j],S.slots[i]]}
-    save();
+    backInPile(i);save();
     showReveal(`<div class="piece">${pic}</div><h2>It doesn't fit!</h2>
       <p>A ${kind==='straight'?'straight piece':'turn piece'} can't go on the end of the path right now. It goes back in the pile.</p>
       <div class="row"><button class="gold" id="go">${nextName()}'s turn ➜</button></div>`);
@@ -418,14 +415,24 @@ function reveal(i){
   if(kind==='straight'){
     drawBanner('Put the straight piece down');
     showReveal(`<div class="piece">${pic}</div><h2>A straight path!</h2><p>It goes on the glowing square.</p>
-      <div class="row"><button class="gold" id="go">Put it down</button></div>`);
+      <div class="row"><button class="gold" id="go">Put it down</button><button class="ghostb" id="back">Put it back</button></div>`);
     $('go').onclick=()=>place(valid[0]);$('go').focus();
   }else{
     drawBanner('Which way should the path turn?');
     showReveal(`<div class="piece">${pic}</div><h2>A turn!</h2><p>Which way should the path go? You can tap an arrow on the board too.</p>
-      <div class="row">${opts.map(d=>`<button class="${valid.includes(d)?'gold':'ghostb'} dir" data-exit="${d}" ${valid.includes(d)?'':'disabled'} aria-label="${WORD[d]}${valid.includes(d)?'':' (blocked)'}">${ARROW(d)}${WORD[d]}</button>`).join('')}</div>`);
+      <div class="row">${opts.map(d=>`<button class="${valid.includes(d)?'gold':'ghostb'} dir" data-exit="${d}" ${valid.includes(d)?'':'disabled'} aria-label="${WORD[d]}${valid.includes(d)?'':' (blocked)'}">${ARROW(d)}${WORD[d]}</button>`).join('')}<button class="ghostb" id="back">Put it back</button></div>`);
     $('reveal').querySelector('.dir:not(:disabled)').focus();
   }
+}
+// back into the pile, swapped somewhere random so nobody remembers where it is
+function backInPile(i){
+  const others=S.slots.map((k,j)=>k&&j!==i?j:-1).filter(j=>j>=0);
+  if(others.length){const j=others[Math.floor(Math.random()*others.length)];[S.slots[i],S.slots[j]]=[S.slots[j],S.slots[i]]}
+}
+// The player decided not to use the piece: it goes back face down and the turn passes.
+function putBack(){
+  if(!pending)return;
+  backInPile(pending.i);pending=null;save();hideReveal();drawBoard();sfx('flip');nextTurn();
 }
 function place(exit){
   if(!pending||!pending.valid.includes(exit))return;
@@ -496,7 +503,7 @@ function rules(){
    <ul>
     <li>Everyone plays together as one team. Take turns: when it's your turn, tap a face-down piece.</li>
     <li><b>Path piece:</b> it goes on the glowing square at the end of the path. A straight piece keeps going. A turn piece turns, and you choose which way.</li>
-    <li>If a piece can't go on the end of the path, it goes back in the pile.</li>
+    <li>Don't like your piece? Tap <b>Put it back</b> and it goes back in the pile. A piece that can't go on the end of the path goes back too.</li>
     <li>Run the path over all 3 <b>keys</b>, then into the <b>treasure chest</b> in the bottom corner.</li>
     <li><b>Troll piece:</b> Grumble stomps one step down his trail. If he reaches the chest first, he keeps the treasure!</li>
    </ul>
@@ -524,7 +531,7 @@ $('board').onclick=e=>{
   const a=e.target.closest('[data-exit]');if(a){place(a.dataset.exit);return}
   if(e.target.closest('[data-place]')&&pending)place(pending.valid[0]);
 };
-$('reveal').onclick=e=>{const a=e.target.closest('.dir');if(a&&!a.disabled)place(a.dataset.exit)};
+$('reveal').onclick=e=>{if(e.target.closest('#back')){putBack();return}const a=e.target.closest('.dir');if(a&&!a.disabled)place(a.dataset.exit)};
 $('turns').onclick=e=>{const b=e.target.closest('.kid');if(!b||!S)return;S.turn=+b.dataset.i;save();drawTurns();if(!S.over)drawBanner(lastSub)};
 $('snd').onclick=()=>{sound=!sound;$('snd').innerHTML=sound?'Sound<span class="wide">: on</span>':'<s>Sound</s><span class="wide">: off</span>';$('snd').setAttribute('aria-pressed',sound);if(!sound&&TTS)try{TTS.cancel()}catch(e){};if(sound)ac()};
 $('rules').onclick=rules;
