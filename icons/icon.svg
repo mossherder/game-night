@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF5E7E"/>
+      <stop offset="1" stop-color="#E3123C"/>
+    </linearGradient>
+    <clipPath id="boltClip"><path id="boltShape" d="M760 92 L640 300 L716 300 L612 508 L870 250 L786 250 L880 92 Z"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- die showing three (no top-right pip, so the bolt sits on a clean corner), same footprint as reader's open book -->
+  <g transform="rotate(12 512 555)">
+    <rect x="252" y="295" width="520" height="520" rx="114" fill="#FFFFFF"/>
+    <g fill="#E3123C">
+      <circle cx="385" cy="428" r="56"/>
+      <circle cx="512" cy="555" r="56"/>
+      <circle cx="639" cy="682" r="56"/>
+    </g>
+  </g>
+  <!-- lightning bolt, red/blue split with white outline (same as reader) -->
+  <g transform="translate(106,11) scale(0.88)">
+    <use href="#boltShape" fill="none" stroke="#FFFFFF" stroke-width="36" stroke-linejoin="round"/>
+    <g clip-path="url(#boltClip)">
+      <rect x="560" y="60" width="400" height="480" fill="#1E4FD8"/>
+      <polygon points="560,60 790,60 690,540 560,540" fill="#E3242B"/>
+    </g>
+    <use href="#boltShape" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+</svg>
