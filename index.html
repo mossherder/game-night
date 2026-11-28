@@ -90,22 +90,10 @@ header p{margin:10px 0 0;color:var(--muted);font-size:clamp(16px,2.4vw,20px);fon
     </a>
   </main>
 </div>
+<script src="common.js"></script>
 <script>
-// ---------- updates ----------
-// Home Screen apps usually resume instead of relaunching, so check for a new version whenever the
-// page comes back to the foreground. When a new version takes over, reload once.
-if ('serviceWorker' in navigator) {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return; // first install: nothing to refresh
-    reloading = true;
-    location.reload();
-  });
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
-  }).catch(() => {});
-}
+// Offline support and update checks (see common.js)
+GameNight.watchForUpdates({ root: './' });
 </script>
 </body>
 </html>
