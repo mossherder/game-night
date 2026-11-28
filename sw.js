@@ -3,8 +3,8 @@
 // cached copy if offline/slow. Cross-origin requests (Google Fonts) are left to the browser.
 // Bump CACHE on every deploy: the pages check for a new sw.js when they come back to the foreground
 // and reload themselves once the new version takes over.
-const CACHE = 'game-night-v6';
-const SHELL = ['./', 'index.html', 'jeopardy/', 'jeopardy/index.html', 'manifest.webmanifest',
+const CACHE = 'game-night-v7';
+const SHELL = ['./', 'index.html', 'jeopardy/', 'jeopardy/index.html', 'yahtzee/', 'yahtzee/index.html', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const TIMEOUT = 2500; // ms to wait for the network before falling back to the cached copy
 
