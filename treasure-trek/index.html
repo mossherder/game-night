@@ -99,16 +99,18 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:0 10
 .pile.wait .tile{opacity:.55}
 .tile.flip{transform:rotateY(90deg) scale(1.2)}
 .gone{visibility:hidden}
-.reveal{position:absolute;inset:0;background:rgba(11,34,22,.9);border-radius:16px;display:grid;place-content:center;justify-items:center;gap:clamp(4px,1.5vh,10px);text-align:center;padding:8px;animation:pop .25s ease-out;z-index:5}
+.reveal{position:absolute;inset:0;background:#123a27;border:3px solid var(--gold);border-radius:16px;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;align-content:center;align-items:center;column-gap:clamp(10px,2vw,20px);row-gap:clamp(4px,1.4vh,10px);text-align:left;padding:10px clamp(10px,2vw,20px);animation:pop .25s ease-out;z-index:5;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .reveal[hidden]{display:none}
-.reveal .piece{width:clamp(70px,24vh,150px);aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 3px var(--gold)}
+.reveal .piece{grid-row:1/4;align-self:center;width:clamp(64px,min(30vh,22vw),140px);aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 3px var(--gold)}
 .reveal .piece.trollp{background:radial-gradient(circle,#4a3a8a,#24194f);padding:6%}
 .reveal .piece svg{width:100%;height:100%;display:block}
-.reveal h2{margin:0;font:400 clamp(18px,min(3.4vw,6vh),32px)/1.05 Bungee,sans-serif;color:var(--gold)}
-.reveal p{margin:0;font-weight:700;font-size:clamp(14px,3.6vh,18px);max-width:440px}
+.reveal h2{margin:0;font:400 clamp(18px,min(3.2vw,6vh),30px)/1.05 Bungee,sans-serif;color:var(--gold)}
+.reveal .row{justify-content:flex-start}
+.reveal p{margin:0;font-weight:700;font-size:clamp(13px,3.4vh,17px);line-height:1.25}
+@media (max-height:340px){.reveal p{display:none}}
 .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .gold{background:var(--gold);color:#2a1d00}.ghostb{background:rgba(255,255,255,.14);color:#fff}
-.dir{display:flex;align-items:center;gap:6px;font-size:18px;padding:6px 16px}
+.dir{display:flex;align-items:center;gap:6px;font-size:17px;padding:6px 14px}
 .dir svg{width:26px;height:26px}
 .dir:disabled{opacity:.35}
 @keyframes pop{0%{transform:scale(.85);opacity:0}100%{transform:none;opacity:1}}
@@ -405,7 +407,7 @@ function reveal(i){
     sfx('nope');
     backInPile(i);save();
     showReveal(`<div class="piece">${pic}</div><h2>It doesn't fit!</h2>
-      <p>A ${kind==='straight'?'straight piece':'turn piece'} can't go on the end of the path right now. It goes back in the pile.</p>
+      <p>This ${kind==='straight'?'straight piece':'turn piece'} can't go on the end of the path. Back in the pile it goes!</p>
       <div class="row"><button class="gold" id="go">${nextName()}'s turn ➜</button></div>`);
     $('go').onclick=()=>{hideReveal();drawPile();nextTurn()};
     $('go').focus();
@@ -419,7 +421,7 @@ function reveal(i){
     $('go').onclick=()=>place(valid[0]);$('go').focus();
   }else{
     drawBanner('Which way should the path turn?');
-    showReveal(`<div class="piece">${pic}</div><h2>A turn!</h2><p>Which way should the path go? You can tap an arrow on the board too.</p>
+    showReveal(`<div class="piece">${pic}</div><h2>A turn!</h2><p>Pick a way, or tap an arrow on the board.</p>
       <div class="row">${opts.map(d=>`<button class="${valid.includes(d)?'gold':'ghostb'} dir" data-exit="${d}" ${valid.includes(d)?'':'disabled'} aria-label="${WORD[d]}${valid.includes(d)?'':' (blocked)'}">${ARROW(d)}${WORD[d]}</button>`).join('')}<button class="ghostb" id="back">Put it back</button></div>`);
     $('reveal').querySelector('.dir:not(:disabled)').focus();
   }
