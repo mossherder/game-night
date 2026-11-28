@@ -165,6 +165,7 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;pad
 </div></div>
 <div class="burst" id="burst"></div>
 
+<script src="../common.js"></script>
 <script src="../audio.js"></script>
 <script>
 // ---------- players ----------
@@ -193,13 +194,15 @@ const PIP = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 
 const SAVE = 'yahtzee-game', NAMES = 'yahtzee-names';
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { esc } = GameNight;
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 
 let S;            // game state (saved)
 let undoStack = [];
 let rolling = false;
+let endT = null;            // pending end-of-game screen
+let retryUpdate = () => {}; // set up at the bottom
 
 function names() {
   try { const n = JSON.parse(localStorage.getItem(NAMES) || 'null'); if (Array.isArray(n) && n.length === PLAYERS.length && !n.every((x) => /^Player \d$/.test(x))) return n; } catch (e) {}
@@ -274,7 +277,7 @@ function roll() {
   const live = S.held.map((h) => !h);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dur = reduce ? 0 : 650;
-  const t0 = performance.now();
+  const t0 = performance.now(), game = S;
   const els = [...$('dice').children];
   els.forEach((el, i) => { if (live[i]) { el.classList.add('rolling'); el.classList.remove('blank'); } });
   sfxRoll(dur);
@@ -285,9 +288,12 @@ function roll() {
       return;
     }
     els.forEach((el) => el.classList.remove('rolling'));
-    S.dice = final; S.rollsLeft--; rolling = false;
+    rolling = false;
+    if (S !== game) { retryUpdate(); return; } // a new game started mid-roll
+    S.dice = final; S.rollsLeft--;
     save(); render();
     if (isYahtzee(S.dice)) celebrate();
+    retryUpdate();
   })();
 }
 function toggle(i) {
@@ -309,15 +315,18 @@ function take(id) {
   S.held = [false, false, false, false, false]; S.rollsLeft = 3;
   if (S.round > ROUNDS) { S.over = true; S.round = ROUNDS; }
   save(); render();
-  if (S.over) setTimeout(showEnd, 900);
+  if (S.over) endT = setTimeout(showEnd, 900);
 }
 function undo() {
   if (rolling || !undoStack.length) return;
+  clearTimeout(endT);
   S = JSON.parse(undoStack.pop());
   $('over').classList.remove('show');
   save(); render();
 }
 function newGame(confirmFirst) {
+  if (rolling) return;
+  clearTimeout(endT);
   const started = S && (S.round > 1 || S.cur > 0 || S.rollsLeft < 3);
   if (confirmFirst && started && !S.over && !confirm('Start a new game? This one will be lost.')) return;
   S = fresh(); undoStack = [];
@@ -414,6 +423,7 @@ function celebrate() {
   setTimeout(() => { b.innerHTML = ''; }, 3400);
 }
 function showEnd() {
+  if (!S.over) return;
   const order = S.names.map((nm, j) => ({ nm, j, t: totals(j).total })).sort((a, b) => b.t - a.t);
   const top = order.filter((o) => o.t === order[0].t);
   $('winner').textContent = top.length > 1 ? "It's a tie!" : `${top[0].nm} wins!`;
@@ -446,7 +456,7 @@ $('again').onclick = () => newGame(false);
 // Keyboard (for a laptop driving the TV): Space/Enter = roll, 1–5 = hold a die, Z = undo
 addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
-  if (e.key === ' ' || (e.key === 'Enter' && e.target === document.body)) { e.preventDefault(); roll(); }
+  if ((e.key === ' ' || e.key === 'Enter') && (e.target === document.body || e.target === $('roll'))) { e.preventDefault(); roll(); }
   else if (/^[1-5]$/.test(e.key)) toggle(+e.key - 1);
   else if (e.key === 'z' || e.key === 'Z') undo();
 });
@@ -454,20 +464,9 @@ S = load() || fresh();
 render();
 if (S.over) showEnd();
 
-// ---------- updates ----------
-// Home Screen apps usually resume instead of relaunching, so check for a new version whenever the
-// page comes back to the foreground. When a new version takes over, reload once (game is saved first).
-if ('serviceWorker' in navigator) {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading || rolling) return;
-    reloading = true; save(); location.reload();
-  });
-  navigator.serviceWorker.register('../sw.js', { updateViaCache: 'none' }).then((reg) => {
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
-  }).catch(() => {});
-}
+// ---------- updates ---------- (see common.js)
+// Wait for the dice to land: the roll is saved when it finishes.
+retryUpdate = GameNight.watchForUpdates({ canReload: () => !rolling, beforeReload: save });
 </script>
 </body>
 </html>

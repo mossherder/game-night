@@ -179,11 +179,12 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:4px 6px;min
 <footer id="turns" class="turns" aria-label="Whose turn"></footer>
 <div id="ov" class="ov" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
 
+<script src="../common.js"></script>
 <script src="../audio.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const {esc,avatar}=GameNight;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- rules ----------
@@ -197,7 +198,11 @@ const DIRS={N:[-1,0],E:[0,1],S:[1,0],W:[0,-1]},OPP={N:'S',S:'N',E:'W',W:'E'},
       LEFT={N:'W',W:'S',S:'E',E:'N'},RIGHT={N:'E',E:'S',S:'W',W:'N'},
       WORD={N:'Up',E:'Right',S:'Down',W:'Left'},ROT={N:0,E:90,S:180,W:270};
 const SAVE='tt-game';
-let S=null,pending=null,busy=false,sound=true,playing=false,fresh=new Set(),stomped=false;
+let S=null,pending=null,busy=false,sound=true,playing=false,fresh=new Set(),stomped=false,retryUpdate=()=>{};
+// Game steps run after a short pause. Each game gets a new number, so a pause left over from the
+// previous game is dropped instead of acting on the new one.
+let gameNo=0;
+const later=(f,ms)=>{const g=gameNo;setTimeout(()=>{if(g===gameNo)f()},ms)};
 
 function newGame(){
   const tiles=[];for(const k in COUNTS)for(let i=0;i<COUNTS[k];i++)tiles.push(k);
@@ -267,36 +272,7 @@ function trollSVG(){return `<svg viewBox="0 0 100 100" aria-hidden="true">
 const ARROW=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${ROT[d]}deg)"><path d="M12 20V5M5 11l7-7 7 7" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /* ---------- the kids (same four as Jeopardy) ---------- */
-const HAIR='#1f1510';
-const KIDS=[
- {skin:'#c9926a',hair:'afro',shirt:'tie'},
- {skin:'#cf9d76',hair:'longcurl',shirt:'purple'},
- {skin:'#dcaa82',hair:'longwave',shirt:'gray'},
- {skin:'#a9714c',hair:'short',shirt:'sun'}];
-let names=['Luka','Annakin','Psalm','Sullivan'],uid=0;
-try{const n=JSON.parse(localStorage.getItem('bb-kids2')||'null');if(Array.isArray(n)&&n.length===4)names=n.map(x=>String(x).slice(0,16))}catch(e){}
-const C=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
-function avatar(i){
-  const k=KIDS[i],id='g'+(uid++);let back='',front='',shirt='',print='';
-  if(k.hair==='afro'){back=[[50,30,27],[26,40,15],[74,40,15],[30,22,14],[70,22,14],[50,14,15],[22,54,9],[78,54,9]].map(a=>C(...a)).join('');front=[[38,32,8],[50,29,9],[62,32,8]].map(a=>C(...a)).join('')}
-  if(k.hair==='longcurl'){let b=[[50,28,22],[32,30,12],[68,30,12]];for(let y=40;y<=88;y+=8){b.push([28,y,8],[72,y,8]);if(y>56)b.push([34,y+3,6],[66,y+3,6])}back=b.map(a=>C(...a)).join('');front=[[36,34,7],[44,30,7],[52,29,7],[60,30,7],[66,35,6]].map(a=>C(...a)).join('')}
-  if(k.hair==='longwave'){back='<path d="M25 52 Q22 20 50 20 Q78 20 75 52 Q80 66 76 78 Q80 88 70 90 Q66 80 68 66 L32 66 Q34 80 30 90 Q20 88 24 78 Q20 66 25 52Z"/>';front='<path d="M29 48 Q30 24 50 24 Q70 24 71 48 Q66 36 56 35 Q50 42 40 37 Q33 40 29 48Z"/>'}
-  if(k.hair==='short'){let b=[[50,28,11]];for(let a=195;a<=345;a+=18){const r=a*Math.PI/180;b.push([50+21*Math.cos(r),48+23*Math.sin(r),6.5])}back=b.map(a=>C(...a)).join('');front=[[40,31,6],[50,29,6],[60,31,6]].map(a=>C(...a)).join('')}
-  const body='M16 110 C16 86 31 78 50 78 C69 78 84 86 84 110Z';
-  if(k.shirt==='tie'){shirt=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset=".35" stop-color="#ff9f1c"/><stop offset=".5" stop-color="#ffe066"/><stop offset=".7" stop-color="#f77f00"/><stop offset="1" stop-color="#ffd23f"/></linearGradient></defs><path d="${body}" fill="url(#${id})"/>`;print='<path d="M28 92 Q40 86 50 96 Q60 104 74 94" stroke="#3d405b" stroke-width="2.5" fill="none" opacity=".7"/>'}
-  if(k.shirt==='purple'){shirt=`<path d="${body}" fill="#17172a"/>`;print='<rect x="38" y="86" width="24" height="22" rx="5" fill="#4c3fd1"/><circle cx="50" cy="96" r="5" fill="#cfd3ff"/>'}
-  if(k.shirt==='gray'){shirt=`<path d="${body}" fill="#bfc2ca"/>`;print='<circle cx="50" cy="95" r="8.5" fill="#e0302b"/>'}
-  if(k.shirt==='sun'){shirt=`<path d="${body}" fill="#14141c"/>`;print='<circle cx="50" cy="96" r="10" fill="#f2b632"/><circle cx="50" cy="96" r="10" fill="none" stroke="#c1272d" stroke-width="2"/>'}
-  return `<svg viewBox="0 0 100 110" aria-hidden="true"><g fill="${HAIR}">${back}</g>${shirt}${print}
-   <rect x="44" y="64" width="12" height="16" rx="4" fill="${k.skin}"/>
-   <ellipse cx="50" cy="50" rx="19" ry="21" fill="${k.skin}"/>
-   <circle cx="30.5" cy="52" r="4" fill="${k.skin}"/><circle cx="69.5" cy="52" r="4" fill="${k.skin}"/>
-   <g fill="${HAIR}">${front}</g>
-   <circle cx="43" cy="51" r="2.8" fill="#24150e"/><circle cx="57" cy="51" r="2.8" fill="#24150e"/>
-   <circle cx="44" cy="50" r=".9" fill="#fff"/><circle cx="58" cy="50" r=".9" fill="#fff"/>
-   <circle cx="38" cy="58" r="3.4" fill="#ff7a6b" opacity=".35"/><circle cx="62" cy="58" r="3.4" fill="#ff7a6b" opacity=".35"/>
-   <path d="M43 59 Q50 66 57 59 Z" fill="#fff" stroke="#6a2b1d" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
-}
+let names=GameNight.loadNames();
 
 /* ---------- sound: effects and read-aloud go through the shared engine (../audio.js),
    which keeps audio awake on phones. Effects sit in the 200 Hz+ range so phone speakers play them. ---------- */
@@ -378,7 +354,7 @@ function pick(i){
   busy=true;sfx('flip');
   const el=$('pile').querySelector(`[data-i="${i}"]`);if(el)el.classList.add('flip');
   $('pile').classList.add('wait');
-  setTimeout(()=>reveal(i),360);
+  later(()=>reveal(i),360);
 }
 function reveal(i){
   const kind=S.slots[i];
@@ -440,11 +416,11 @@ function place(exit){
   save();hideReveal();drawBoard();drawPile();drawKeys(gotKey);
   if(gotKey){sfx('key');const n=S.got.length;toast(n===3?'All 3 keys! 🗝️':`Key ${n} of 3!`);say(n===3?'You found all three keys! Now get to the treasure!':`You found a key! ${n} of 3.`)}
   else sfx('place');
-  if(won){setTimeout(endGame,700);return}
-  setTimeout(nextTurn,gotKey?1300:650);
+  if(won){later(endGame,700);return}
+  later(nextTurn,gotKey?1300:650);
 }
 function nextTurn(){
-  S.turn=(S.turn+1)%4;busy=false;save();
+  S.turn=(S.turn+1)%4;busy=false;save();retryUpdate();
   drawPile();drawBanner();drawTurns();sfx('turn');
   say(names[S.turn]+"'s turn");
 }
@@ -464,10 +440,10 @@ function setup(){
 }
 function readNames(){
   names=names.map((n,i)=>$('kn'+i).value.trim()||'Kid '+(i+1));
-  try{localStorage.setItem('bb-kids2',JSON.stringify(names))}catch(e){}
+  GameNight.saveNames(names);
 }
 function begin(){
-  pending=null;busy=false;playing=true;hideReveal();$('ov').hidden=true;
+  gameNo++;pending=null;busy=false;playing=true;hideReveal();$('ov').hidden=true;
   keepAwake();save();drawAll();sfx('turn');
   say(names[S.turn]+"'s turn");
 }
@@ -533,20 +509,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden&&pl
 
 newGame();drawAll();setup();
 
-// ---------- updates ----------
-// Home Screen apps usually resume instead of relaunching, so check for a new version whenever the
-// page comes back to the foreground. When a new version takes over, reload once (game is saved as it goes).
-if('serviceWorker' in navigator){
-  const hadController=!!navigator.serviceWorker.controller;
-  let reloading=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(!hadController||reloading)return;
-    reloading=true;location.reload();
-  });
-  navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'}).then(reg=>{
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
-  }).catch(()=>{});
-}
+// ---------- updates ---------- (see common.js)
+// Wait until the turn has finished: the game is saved before the turn passes to the next kid.
+retryUpdate=GameNight.watchForUpdates({canReload:()=>!busy,beforeReload:save});
 }
 </script>
 </body>
