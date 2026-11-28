@@ -169,7 +169,7 @@ main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px;pad
 // ---------- players ----------
 // Fixed 4 players in turn order. Edit these names, or tap a name on the scorecard to rename it
 // (renames are remembered on this device).
-const PLAYERS = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
+const PLAYERS = ['Psalm', 'Annakin', 'Luka', 'Sullivan'];
 
 const CATS = [
   { id: 'ones',   label: 'Ones',   up: 1 },
@@ -201,7 +201,7 @@ let undoStack = [];
 let rolling = false;
 
 function names() {
-  try { const n = JSON.parse(localStorage.getItem(NAMES) || 'null'); if (Array.isArray(n) && n.length === PLAYERS.length) return n; } catch (e) {}
+  try { const n = JSON.parse(localStorage.getItem(NAMES) || 'null'); if (Array.isArray(n) && n.length === PLAYERS.length && !n.every((x) => /^Player \d$/.test(x))) return n; } catch (e) {}
   return PLAYERS.slice();
 }
 function fresh() {
@@ -210,7 +210,7 @@ function fresh() {
 }
 function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
 function load() {
-  try { const g = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (g && Array.isArray(g.cards) && g.cards.length === PLAYERS.length) return g; } catch (e) {}
+  try { const g = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (g && Array.isArray(g.cards) && g.cards.length === PLAYERS.length) { if (!g.names || g.names.every((x) => /^Player \d$/.test(x))) g.names = names(); return g; } } catch (e) {}
   return null;
 }
 
