@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b2216">
+<title>Treasure Trek</title>
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Co-op path builder: board (with the troll's trail and the treasure) + face-down piece pile + whose-turn strip */
+:root{--bg:#0b2216;--ink:#f1f7ea;--panel:#173d2b;--panel2:#22533b;--gold:#ffc93c;--coral:#ff6b57;--green:#2fd07a;
+  --cell:#215a43;--cell2:#1d513c;--troll:#8d7be0;--u:44px;--t:44px;--cols:9}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 25% 0%,#1a5236 0%,var(--bg) 65%) fixed,var(--bg);color:var(--ink);
+  font:16px/1.3 "Baloo 2",system-ui,sans-serif;overflow:hidden;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:40px;padding:6px 14px;font-weight:700;touch-action:manipulation;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{cursor:default}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px}
+.brand{display:flex;align-items:center;gap:8px}
+h1{font:400 clamp(16px,3.2vw,30px)/1 Bungee,sans-serif;margin:0;color:var(--gold);white-space:nowrap;text-shadow:0 2px 0 #000}
+.home{display:grid;place-items:center;width:40px;height:36px;border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;flex:none}
+.home:active{transform:scale(.94)}
+.home:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tools{display:flex;gap:6px}
+.tools button{background:var(--panel);font-size:14px;min-height:36px;padding:4px 12px;white-space:nowrap}
+@media (max-width:560px){.top{gap:6px;padding:6px 8px}h1{font-size:15px}.tools{gap:4px}.tools button{padding:4px 9px;font-size:13px}.wide{display:none}}
+
+main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:0 10px 8px;min-height:0}
+@media (orientation:portrait){main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}.board{justify-self:center}}
+
+/* ---------- board ---------- */
+.board{display:grid;grid-template-columns:calc(var(--u)*.6) repeat(6,var(--u)) calc(var(--u)*1.05);grid-template-rows:repeat(6,var(--u));align-self:center;position:relative}
+.felt{grid-column:2/8;grid-row:1/7;background:#0f2e22;border-radius:10px;box-shadow:0 0 0 4px #3d7a52,0 10px 30px rgba(0,0,0,.5)}
+.cell{position:relative;display:grid;place-items:center;border:1px solid rgba(160,230,190,.16);background:var(--cell);padding:0;border-radius:0;min-height:0}
+.cell:nth-child(odd){background:var(--cell2)}
+.cell>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cell.c0{border-top-left-radius:10px}.cell.c5{border-top-right-radius:10px}.cell.c30{border-bottom-left-radius:10px}.cell.c35{border-bottom-right-radius:10px}
+.coord{position:absolute;left:3px;top:1px;font-size:calc(var(--u)*.2);opacity:.35;font-weight:700;line-height:1}
+.keyspot{width:82%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7a43c4,#3f2075);display:grid;place-items:center;box-shadow:0 2px 0 rgba(0,0,0,.4)}
+.keyspot svg{width:78%}
+.cell.head{z-index:2;box-shadow:inset 0 0 0 3px var(--gold),0 0 18px rgba(255,201,60,.7);animation:glow 1.2s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:inset 0 0 0 3px var(--gold),0 0 4px rgba(255,201,60,.3)}}
+.cell .ghost{opacity:.6}
+.cell.tap{cursor:pointer}
+.arrow{position:absolute;width:46%;height:46%;min-height:0;padding:0;border-radius:50%;background:var(--gold);color:#2a1d00;display:grid;place-items:center;z-index:3;box-shadow:0 3px 0 #9a6a00,0 0 0 3px rgba(0,0,0,.25);animation:nudge .8s ease-in-out infinite}
+.arrow svg{width:70%;height:70%}
+.arrow.N{top:-8%;left:27%}.arrow.S{bottom:-8%;left:27%}.arrow.E{right:-8%;top:27%}.arrow.W{left:-8%;top:27%}
+@keyframes nudge{50%{transform:scale(1.12)}}
+.placed{animation:drop .35s ease-out}
+@keyframes drop{0%{transform:scale(1.4);opacity:0}100%{transform:none;opacity:1}}
+.start{grid-column:1;grid-row:1;display:grid;place-items:center}
+.start svg{width:100%;height:100%}
+.trail{grid-column:8;grid-row:1/6;margin-left:calc(var(--u)*.12);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:2px 0;
+  background:linear-gradient(#5a3b26,#3f2a1b);border-radius:12px 12px 0 0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+.stone{position:relative;width:calc(var(--u)*.62);height:calc(var(--u)*.62);border-radius:50%;background:radial-gradient(circle at 40% 35%,#a9a39a,#6f6a63);box-shadow:0 2px 0 rgba(0,0,0,.4);flex:none}
+.stone.past{background:radial-gradient(circle at 40% 35%,#8a6a55,#5a4233)}
+.stone .tr{position:absolute;left:50%;bottom:-6%;width:calc(var(--u)*1.02);transform:translateX(-50%);z-index:4}
+.tr svg{display:block;width:100%}
+.tr.stomp{animation:stomp .6s ease-out}
+@keyframes stomp{0%{transform:translate(-50%,-90%) scale(.9)}55%{transform:translate(-50%,8%) scale(1.15,.85)}100%{transform:translate(-50%,0)}}
+.chest{grid-column:8;grid-row:6;margin-left:calc(var(--u)*.12);display:grid;place-items:center;position:relative;background:#3f2a1b;border-radius:0 0 12px 12px}
+.chest>svg{width:96%}
+.chest .tr{position:absolute;bottom:20%;width:90%;left:5%}
+.chest.open>svg{animation:bounce .8s ease-in-out infinite}
+@keyframes bounce{50%{transform:translateY(-8%) scale(1.05)}}
+
+/* ---------- side panel ---------- */
+.panel{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;min-height:0}
+.banner{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:14px;padding:4px 12px 0 6px;min-height:52px;border:3px solid var(--gold)}
+.banner svg{height:clamp(40px,11vh,62px);width:auto;flex:none;align-self:end}
+.banner .bt{font:400 clamp(16px,min(3vw,5.5vh),28px)/1.05 Bungee,sans-serif;color:var(--gold)}
+.banner .bs{font-weight:700;font-size:clamp(13px,3.4vh,17px);opacity:.9;padding-bottom:4px}
+.status{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.keys{display:flex;gap:6px;align-items:center;font-weight:800;font-size:14px}
+.kslot{width:clamp(36px,9vh,52px);aspect-ratio:2/1;border-radius:8px;background:rgba(0,0,0,.3);border:2px dashed rgba(255,255,255,.25);display:grid;place-items:center}
+.kslot svg{width:86%;opacity:.18;filter:grayscale(1)}
+.kslot.got{background:#3f2075;border:2px solid var(--gold)}
+.kslot.got svg{opacity:1;filter:none}
+.kslot.pop{animation:pop .6s ease-out}
+.left{font-weight:700;font-size:14px;opacity:.85}
+.pilewrap{position:relative;min-height:0;display:grid}
+.pile{display:grid;grid-template-columns:repeat(var(--cols),var(--t));grid-auto-rows:var(--t);gap:5px;justify-content:center;align-content:center}
+.tile{padding:0;min-height:0;border-radius:18%;background:radial-gradient(circle at 35% 30%,#3d8a5f,#24603f 70%);box-shadow:0 3px 0 #123a26,inset 0 0 0 2px rgba(255,255,255,.18);
+  display:grid;place-items:center;transition:transform .35s ease,opacity .35s}
+.tile::after{content:"?";font:400 calc(var(--t)*.5)/1 Bungee,sans-serif;color:var(--gold);text-shadow:0 2px 0 #0c2a1a}
+.tile:not(:disabled):hover{transform:translateY(-3px)}
+.tile:not(:disabled):active{transform:scale(.94)}
+.pile.wait .tile{opacity:.55}
+.tile.flip{transform:rotateY(90deg) scale(1.2)}
+.gone{visibility:hidden}
+.reveal{position:absolute;inset:0;background:rgba(11,34,22,.9);border-radius:16px;display:grid;place-content:center;justify-items:center;gap:clamp(4px,1.5vh,10px);text-align:center;padding:8px;animation:pop .25s ease-out;z-index:5}
+.reveal[hidden]{display:none}
+.reveal .piece{width:clamp(70px,24vh,150px);aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 0 3px var(--gold)}
+.reveal .piece.trollp{background:radial-gradient(circle,#4a3a8a,#24194f);padding:6%}
+.reveal .piece svg{width:100%;height:100%;display:block}
+.reveal h2{margin:0;font:400 clamp(18px,min(3.4vw,6vh),32px)/1.05 Bungee,sans-serif;color:var(--gold)}
+.reveal p{margin:0;font-weight:700;font-size:clamp(14px,3.6vh,18px);max-width:440px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.gold{background:var(--gold);color:#2a1d00}.ghostb{background:rgba(255,255,255,.14);color:#fff}
+.dir{display:flex;align-items:center;gap:6px;font-size:18px;padding:6px 16px}
+.dir svg{width:26px;height:26px}
+.dir:disabled{opacity:.35}
+@keyframes pop{0%{transform:scale(.85);opacity:0}100%{transform:none;opacity:1}}
+
+/* ---------- whose turn ---------- */
+.turns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 10px 6px}
+.kid{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;background:var(--panel);border-radius:12px;padding:2px 8px 0 4px;min-height:0;height:clamp(54px,15vh,86px);text-align:left;border:3px solid transparent;overflow:hidden}
+.kid svg{height:100%;width:auto;aspect-ratio:100/110;display:block;align-self:end}
+.kid .kn{font-weight:800;font-size:clamp(13px,3.6vh,18px);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kid .up{display:none;color:#2a1d00;background:var(--gold);border-radius:6px;padding:0 6px;font-size:12px;width:max-content}
+.kid.now{border-color:var(--gold);background:var(--panel2)}
+.kid.now .up{display:block}
+.kid.now svg{animation:hop 1s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-6%)}}
+@media (orientation:portrait) and (max-width:520px){.kid{grid-template-columns:1fr;justify-items:center;padding:2px 2px 0;height:clamp(60px,11vh,90px)}.kid svg{height:60%;order:2}.kid .up{display:none!important}.kid .kn{font-size:13px;text-align:center}}
+
+/* ---------- overlays ---------- */
+.ov{position:fixed;inset:0;background:rgba(3,14,8,.88);display:grid;place-items:center;padding:8px;z-index:9}
+.ov[hidden]{display:none}
+.card{width:min(900px,100%);max-height:calc(100dvh - 16px);overflow:auto;background:radial-gradient(130% 100% at 50% 0%,#2f7a52,#1d5638 50%,#15402a);border-radius:18px;
+  padding:clamp(12px,3vh,32px) clamp(14px,3vw,40px);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:pop .25s ease-out;border:2px solid rgba(255,201,60,.6)}
+.big{font:400 clamp(26px,min(6vw,11vh),64px)/1.05 Bungee,sans-serif;color:var(--gold);margin:0 0 clamp(4px,1.5vh,12px);text-shadow:0 3px 0 #000}
+.card p{margin:4px auto 8px;max-width:640px;font-weight:600;font-size:clamp(14px,3.6vh,18px)}
+.card ul{text-align:left;max-width:600px;margin:4px auto 10px;padding-left:22px;font-weight:600;font-size:clamp(14px,3.6vh,17px)}
+.card li{margin:3px 0}
+.small{font-size:13px;opacity:.8}
+.names{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px auto 4px;max-width:760px}
+.names div{display:grid;justify-items:center;gap:2px}
+.names svg{height:clamp(48px,15vh,90px);width:auto}
+input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:4px 6px;min-height:36px;background:#fff;color:#123222;width:100%;text-align:center;user-select:text;-webkit-user-select:text}
+.endart{display:flex;justify-content:center;gap:12px;align-items:end;margin:4px 0 6px}
+.endart svg{height:clamp(70px,24vh,150px);width:auto}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:10}
+.confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font:400 clamp(18px,4vh,28px)/1.1 Bungee,sans-serif;padding:10px 20px;border-radius:14px;z-index:8;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:pop .25s ease-out;pointer-events:none;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <a class="home" href="../" aria-label="Back to Game Night" title="Back to Game Night"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1>Treasure Trek</h1>
+  </div>
+  <div class="tools">
+    <button id="snd" aria-pressed="true">Sound<span class="wide">: on</span></button>
+    <button id="rules">Rules</button>
+    <button id="new">New</button>
+  </div>
+</header>
+<main id="main">
+  <div id="board" class="board" aria-label="Game board"></div>
+  <section class="panel">
+    <div id="banner" class="banner" aria-live="polite"></div>
+    <div class="status"><div id="keys" class="keys" aria-label="Keys found"></div><div id="left" class="left"></div></div>
+    <div id="pilewrap" class="pilewrap">
+      <div id="pile" class="pile" aria-label="Face-down pieces"></div>
+      <div id="reveal" class="reveal" hidden></div>
+    </div>
+  </section>
+</main>
+<footer id="turns" class="turns" aria-label="Whose turn"></footer>
+<div id="ov" class="ov" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- rules ----------
+   6x6 board. The path starts off the left of the top-left square and has to leave the bottom-right
+   square to the right, into the treasure chest, after passing over all 3 keys. Pieces always join on
+   to the end of the path: a straight piece keeps going, a turn piece turns left or right (you pick).
+   A piece that can't be used goes back into the pile. 7 troll pieces walk Grumble down his trail;
+   if he reaches the chest first, he keeps the treasure. */
+const N=6,END=N*N-1,STEPS=7,COUNTS={straight:12,turn:24,troll:7};
+const DIRS={N:[-1,0],E:[0,1],S:[1,0],W:[0,-1]},OPP={N:'S',S:'N',E:'W',W:'E'},
+      LEFT={N:'W',W:'S',S:'E',E:'N'},RIGHT={N:'E',E:'S',S:'W',W:'N'},
+      WORD={N:'Up',E:'Right',S:'Down',W:'Left'},ROT={N:0,E:90,S:180,W:270};
+const SAVE='tt-game';
+let S=null,pending=null,busy=false,sound=true,playing=false,fresh=new Set(),stomped=false;
+
+function newGame(){
+  const tiles=[];for(const k in COUNTS)for(let i=0;i<COUNTS[k];i++)tiles.push(k);
+  // keys go in the middle 4x4, at least 2 squares apart from each other
+  const inner=[];for(let r=1;r<N-1;r++)for(let c=1;c<N-1;c++)inner.push(r*N+c);
+  let keys;do{keys=shuffle(inner.slice()).slice(0,3)}while(keys.some((a,i)=>keys.some((b,j)=>i<j&&dist(a,b)<2)));
+  S={slots:shuffle(tiles),placed:{},head:{r:0,c:0,from:'W'},keys,got:[],troll:0,turn:0,over:null};
+}
+const dist=(a,b)=>Math.abs((a/N|0)-(b/N|0))+Math.abs(a%N-b%N);
+const at=(r,c)=>r*N+c;
+const keysLeft=()=>S.keys.filter(k=>!S.got.includes(k));
+
+// Is there still a way from square `start` over every key in `keys` to the end square (without crossing the path)?
+function canFinish(occ,start,keys){
+  let n=0;const seen=new Set(occ);
+  const go=(p,left)=>{
+    if(++n>40000)return null; // gave up looking: assume it's fine
+    const l2=left.filter(k=>k!==p);
+    if(p===END)return l2.length===0;
+    seen.add(p);const r=p/N|0,c=p%N;
+    for(const d of 'NESW'){
+      const nr=r+DIRS[d][0],nc=c+DIRS[d][1];if(nr<0||nr>=N||nc<0||nc>=N)continue;
+      const q=at(nr,nc);if(seen.has(q))continue;
+      const x=go(q,l2);if(x!==false){seen.delete(p);return x}
+    }
+    seen.delete(p);return false;
+  };
+  return go(start,keys);
+}
+// Can the path leave the square it's on now (the "head") through side `exit`?
+function fits(exit){
+  const h=S.head,me=at(h.r,h.c),left=keysLeft().filter(k=>k!==me);
+  if(me===END)return exit==='E'&&left.length===0;
+  const r=h.r+DIRS[exit][0],c=h.c+DIRS[exit][1];
+  if(r<0||r>=N||c<0||c>=N)return false;
+  const t=at(r,c);if(S.placed[t])return false;
+  const occ=new Set(Object.keys(S.placed).map(Number));occ.add(me);
+  return canFinish(occ,t,left)!==false;
+}
+
+/* ---------- pictures ---------- */
+const PT={N:[50,0],E:[100,50],S:[50,100],W:[0,50]};
+function tileSVG(a,b,cls=''){
+  const d=`M${PT[a]} Q50 50 ${PT[b]}`.replace(/,/g,' ');
+  return `<svg viewBox="0 0 100 100" class="${cls}" aria-hidden="true"><rect width="100" height="100" fill="#86c253"/>
+   <path d="M10 20l3-8 3 8M80 16l3-8 3 8M12 88l3-8 3 8M82 86l3-8 3 8M60 12l2-6 2 6M30 92l2-6 2 6" stroke="#5c9634" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+   <path d="${d}" stroke="#a8743f" stroke-width="40" fill="none"/><path d="${d}" stroke="#f2dba3" stroke-width="31" fill="none"/>
+   <path d="${d}" stroke="#d2b276" stroke-width="3.5" stroke-dasharray="1 10" stroke-linecap="round" fill="none"/></svg>`;
+}
+const KEY=`<svg viewBox="0 0 100 50" aria-hidden="true"><g fill="#ffcf3f" stroke="#9a6a0c" stroke-width="3" stroke-linejoin="round"><rect x="8" y="20" width="60" height="10" rx="3"/><rect x="12" y="27" width="8" height="13" rx="1"/><rect x="26" y="27" width="7" height="9" rx="1"/><circle cx="76" cy="25" r="17"/></g><circle cx="76" cy="25" r="7" fill="#4a2c06"/></svg>`;
+const CHEST=`<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="88" rx="40" ry="7" fill="rgba(0,0,0,.35)"/>
+ <rect x="12" y="46" width="76" height="40" rx="5" fill="#8a4f24"/><path d="M12 48Q12 18 50 18Q88 18 88 48Z" fill="#b26a32"/>
+ <rect x="12" y="43" width="76" height="8" fill="#f2b632"/><rect x="23" y="20" width="8" height="66" fill="#f2b632"/><rect x="69" y="20" width="8" height="66" fill="#f2b632"/>
+ <rect x="42" y="48" width="16" height="18" rx="3" fill="#ffe07a" stroke="#9a6a0c" stroke-width="2"/><path d="M50 54v6" stroke="#5a3410" stroke-width="3" stroke-linecap="round"/>
+ <circle cx="20" cy="30" r="3" fill="#fff8c4"/><circle cx="82" cy="34" r="2.4" fill="#fff8c4"/></svg>`;
+const START=`<svg viewBox="0 0 60 100" aria-hidden="true"><rect x="10" y="14" width="5" height="76" rx="2" fill="#6b4626"/>
+ <path d="M15 16h34l-8 10 8 10H15z" fill="#ff6b57"/><text x="30" y="31" font-family="Bungee,sans-serif" font-size="11" fill="#fff" text-anchor="middle">GO</text>
+ <path d="M22 62h26m-9-9 9 9-9 9" stroke="#ffc93c" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function trollSVG(){return `<svg viewBox="0 0 100 100" aria-hidden="true">
+ <path d="M22 46 4 26l26 10zM78 46l18-20-26 10z" fill="#7563c9"/>
+ <path d="M34 30Q34 6 46 20Q50 2 56 20Q66 6 66 30z" fill="#ff8a3d"/>
+ <ellipse cx="50" cy="58" rx="33" ry="31" fill="#8d7be0"/>
+ <path d="M29 44l16 5M71 44l-16 5" stroke="#33246a" stroke-width="5" stroke-linecap="round"/>
+ <circle cx="40" cy="55" r="7.5" fill="#fff"/><circle cx="60" cy="55" r="7.5" fill="#fff"/><circle cx="41" cy="56" r="3.8" fill="#1d1238"/><circle cx="59" cy="56" r="3.8" fill="#1d1238"/>
+ <ellipse cx="50" cy="67" rx="9" ry="7" fill="#ab9df2"/><circle cx="31" cy="70" r="4" fill="#ff7aa8" opacity=".45"/><circle cx="69" cy="70" r="4" fill="#ff7aa8" opacity=".45"/>
+ <path d="M33 77Q50 92 67 77Q50 83 33 77z" fill="#33246a"/><path d="M42 80l3-7 3 8zM55 81l3-8 3 7z" fill="#fff"/></svg>`}
+const ARROW=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${ROT[d]}deg)"><path d="M12 20V5M5 11l7-7 7 7" stroke="currentColor" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* ---------- the kids (same four as Jeopardy) ---------- */
+const HAIR='#1f1510';
+const KIDS=[
+ {skin:'#c9926a',hair:'afro',shirt:'tie'},
+ {skin:'#cf9d76',hair:'longcurl',shirt:'purple'},
+ {skin:'#dcaa82',hair:'longwave',shirt:'gray'},
+ {skin:'#a9714c',hair:'short',shirt:'sun'}];
+let names=['Luka','Annakin','Psalm','Sullivan'],uid=0;
+try{const n=JSON.parse(localStorage.getItem('bb-kids2')||'null');if(Array.isArray(n)&&n.length===4)names=n.map(x=>String(x).slice(0,16))}catch(e){}
+const C=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
+function avatar(i){
+  const k=KIDS[i],id='g'+(uid++);let back='',front='',shirt='',print='';
+  if(k.hair==='afro'){back=[[50,30,27],[26,40,15],[74,40,15],[30,22,14],[70,22,14],[50,14,15],[22,54,9],[78,54,9]].map(a=>C(...a)).join('');front=[[38,32,8],[50,29,9],[62,32,8]].map(a=>C(...a)).join('')}
+  if(k.hair==='longcurl'){let b=[[50,28,22],[32,30,12],[68,30,12]];for(let y=40;y<=88;y+=8){b.push([28,y,8],[72,y,8]);if(y>56)b.push([34,y+3,6],[66,y+3,6])}back=b.map(a=>C(...a)).join('');front=[[36,34,7],[44,30,7],[52,29,7],[60,30,7],[66,35,6]].map(a=>C(...a)).join('')}
+  if(k.hair==='longwave'){back='<path d="M25 52 Q22 20 50 20 Q78 20 75 52 Q80 66 76 78 Q80 88 70 90 Q66 80 68 66 L32 66 Q34 80 30 90 Q20 88 24 78 Q20 66 25 52Z"/>';front='<path d="M29 48 Q30 24 50 24 Q70 24 71 48 Q66 36 56 35 Q50 42 40 37 Q33 40 29 48Z"/>'}
+  if(k.hair==='short'){let b=[[50,28,11]];for(let a=195;a<=345;a+=18){const r=a*Math.PI/180;b.push([50+21*Math.cos(r),48+23*Math.sin(r),6.5])}back=b.map(a=>C(...a)).join('');front=[[40,31,6],[50,29,6],[60,31,6]].map(a=>C(...a)).join('')}
+  const body='M16 110 C16 86 31 78 50 78 C69 78 84 86 84 110Z';
+  if(k.shirt==='tie'){shirt=`<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset=".35" stop-color="#ff9f1c"/><stop offset=".5" stop-color="#ffe066"/><stop offset=".7" stop-color="#f77f00"/><stop offset="1" stop-color="#ffd23f"/></linearGradient></defs><path d="${body}" fill="url(#${id})"/>`;print='<path d="M28 92 Q40 86 50 96 Q60 104 74 94" stroke="#3d405b" stroke-width="2.5" fill="none" opacity=".7"/>'}
+  if(k.shirt==='purple'){shirt=`<path d="${body}" fill="#17172a"/>`;print='<rect x="38" y="86" width="24" height="22" rx="5" fill="#4c3fd1"/><circle cx="50" cy="96" r="5" fill="#cfd3ff"/>'}
+  if(k.shirt==='gray'){shirt=`<path d="${body}" fill="#bfc2ca"/>`;print='<circle cx="50" cy="95" r="8.5" fill="#e0302b"/>'}
+  if(k.shirt==='sun'){shirt=`<path d="${body}" fill="#14141c"/>`;print='<circle cx="50" cy="96" r="10" fill="#f2b632"/><circle cx="50" cy="96" r="10" fill="none" stroke="#c1272d" stroke-width="2"/>'}
+  return `<svg viewBox="0 0 100 110" aria-hidden="true"><g fill="${HAIR}">${back}</g>${shirt}${print}
+   <rect x="44" y="64" width="12" height="16" rx="4" fill="${k.skin}"/>
+   <ellipse cx="50" cy="50" rx="19" ry="21" fill="${k.skin}"/>
+   <circle cx="30.5" cy="52" r="4" fill="${k.skin}"/><circle cx="69.5" cy="52" r="4" fill="${k.skin}"/>
+   <g fill="${HAIR}">${front}</g>
+   <circle cx="43" cy="51" r="2.8" fill="#24150e"/><circle cx="57" cy="51" r="2.8" fill="#24150e"/>
+   <circle cx="44" cy="50" r=".9" fill="#fff"/><circle cx="58" cy="50" r=".9" fill="#fff"/>
+   <circle cx="38" cy="58" r="3.4" fill="#ff7a6b" opacity=".35"/><circle cx="62" cy="58" r="3.4" fill="#ff7a6b" opacity=".35"/>
+   <path d="M43 59 Q50 66 57 59 Z" fill="#fff" stroke="#6a2b1d" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+
+/* ---------- sound (made on the fly, no files) ---------- */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+let AC=null;
+function ac(){
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  if(AC&&AC.state!=='running'&&!document.hidden){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+  return AC;
+}
+function tone(f,t0,dur,type,vol,f2){
+  const a=ac();if(!a)return;
+  const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.05);
+}
+const SFX={
+  flip:()=>tone(420,0,.14,'triangle',.16,900),
+  place:()=>{tone(200,0,.18,'sine',.35,100);tone(700,.02,.08,'triangle',.08)},
+  key:()=>[784,988,1175,1568].forEach((f,i)=>tone(f,i*.09,.3,'triangle',.18)),
+  troll:()=>{tone(95,0,.22,'square',.16,50);tone(90,.32,.22,'square',.16,48);tone(150,.62,.7,'sawtooth',.1,70)},
+  nope:()=>{tone(392,0,.18,'triangle',.18);tone(277,.2,.35,'triangle',.18)},
+  turn:()=>{tone(660,0,.12,'sine',.12);tone(990,.1,.18,'sine',.12)},
+  win:()=>[523,659,784,1047,0,784,1047,1319].forEach((f,i)=>f&&tone(f,i*.13,.4,'triangle',.2)),
+  lose:()=>[392,370,349,294].forEach((f,i)=>tone(f,i*.4,i===3?.9:.42,'sawtooth',.09,f*.96))
+};
+function sfx(k){if(sound)try{SFX[k]()}catch(e){}}
+const TTS=window.speechSynthesis;
+function say(t){if(!sound||!TTS)return;try{TTS.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1;u.pitch=1.1;TTS.speak(u)}catch(e){}}
+function primeSpeech(){if(!TTS)return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;TTS.speak(u)}catch(e){}}
+let lock=null;
+async function keepAwake(){try{if(navigator.wakeLock&&!document.hidden&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){ac();if(playing)keepAwake()}});
+
+/* ---------- drawing ---------- */
+function drawBoard(){
+  const h=S.head,hi=at(h.r,h.c);let html=`<div class="start" title="Start">${START}</div><div class="felt"></div>`;
+  for(let i=0;i<N*N;i++){
+    const r=i/N|0,c=i%N,p=S.placed[i],isHead=!S.over&&i===hi,key=S.keys.includes(i)&&!S.got.includes(i);
+    let inner='',cls='cell c'+i;
+    if(p)inner=`<div class="${fresh.has(i)?'placed':''}" style="position:absolute;inset:0">${tileSVG(p.from,p.to)}</div>`;
+    else if(key)inner=`<div class="keyspot">${KEY}</div>`;
+    else inner=`<span class="coord">${'ABCDEF'[c]}${r+1}</span>`;
+    if(isHead){
+      cls+=' head';
+      if(pending&&pending.valid.length){
+        if(pending.kind==='straight'){inner+=tileSVG(h.from,pending.valid[0],'ghost');cls+=' tap'}
+        else{const e=PT[h.from];inner+=`<svg viewBox="0 0 100 100" class="ghost" aria-hidden="true"><path d="M${e[0]} ${e[1]} L50 50" stroke="#a8743f" stroke-width="40"/><path d="M${e[0]} ${e[1]} L50 50" stroke="#f2dba3" stroke-width="31"/></svg>`;
+          inner+=pending.valid.map(d=>`<button class="arrow ${d}" data-exit="${d}" aria-label="Turn ${WORD[d]}">${ARROW(d)}</button>`).join('')}
+      }
+    }
+    html+=`<div class="${cls}" style="grid-row:${r+1};grid-column:${c+2}" ${isHead&&pending&&pending.kind==='straight'&&pending.valid.length?'data-place="1" role="button" aria-label="Put the piece here"':''}>${inner}</div>`;
+  }
+  let stones='';
+  for(let s=0;s<STEPS;s++)stones+=`<div class="stone ${s<S.troll?'past':''}">${s===S.troll?`<div class="tr ${stomped?'stomp':''}">${trollSVG()}</div>`:''}</div>`;
+  html+=`<div class="trail" aria-label="Grumble's trail: ${STEPS-S.troll} steps from the treasure">${stones}</div>`;
+  html+=`<div class="chest ${S.over==='win'?'open':''}" title="Treasure">${CHEST}${S.troll>=STEPS?`<div class="tr ${stomped?'stomp':''}">${trollSVG()}</div>`:''}</div>`;
+  $('board').innerHTML=html;fresh.clear();stomped=false;
+}
+function drawPile(){
+  $('pile').innerHTML=S.slots.map((k,i)=>k?`<button class="tile" data-i="${i}" aria-label="Face-down piece"></button>`:`<span class="gone"></span>`).join('');
+  $('pile').classList.toggle('wait',busy);
+  const left=S.slots.filter(Boolean).length;
+  $('left').textContent=`${left} pieces left · Grumble: ${STEPS-S.troll} steps away`;
+}
+function drawKeys(pop){
+  $('keys').innerHTML='Keys '+S.keys.map((k,i)=>`<span class="kslot ${i<S.got.length?'got':''} ${pop&&i===S.got.length-1?'pop':''}">${KEY}</span>`).join('');
+}
+let lastSub;
+function drawBanner(sub){
+  lastSub=sub;
+  $('banner').innerHTML=`${avatar(S.turn)}<div><div class="bt">${esc(names[S.turn])}'s turn!</div><div class="bs">${sub||'Pick a piece from the pile'}</div></div>`;
+}
+function drawTurns(){
+  $('turns').innerHTML=names.map((n,i)=>`<button class="kid ${i===S.turn?'now':''}" data-i="${i}" aria-label="${esc(n)}${i===S.turn?', current turn':''}">${avatar(i)}<span><span class="up">Your turn!</span><div class="kn">${esc(n)}</div></span></button>`).join('');
+}
+function drawAll(){drawBoard();drawPile();drawKeys();drawBanner();drawTurns();fit()}
+
+function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
+function loadSaved(){try{const g=JSON.parse(localStorage.getItem(SAVE)||'null');if(g&&Array.isArray(g.slots)&&g.head&&!g.over)return g}catch(e){}return null}
+
+/* ---------- a turn ---------- */
+function showReveal(html){$('reveal').innerHTML=html;$('reveal').hidden=false}
+function hideReveal(){$('reveal').hidden=true;$('reveal').innerHTML=''}
+const nextName=()=>esc(names[(S.turn+1)%4]);
+
+function pick(i){
+  if(busy||S.over||!S.slots[i])return;
+  busy=true;ac();sfx('flip');
+  const el=$('pile').querySelector(`[data-i="${i}"]`);if(el)el.classList.add('flip');
+  $('pile').classList.add('wait');
+  setTimeout(()=>reveal(i),360);
+}
+function reveal(i){
+  const kind=S.slots[i];
+  if(kind==='troll'){
+    S.slots[i]=null;S.troll++;stomped=true;sfx('troll');
+    const lost=S.troll>=STEPS;if(lost)S.over='lose';
+    save();drawBoard();drawPile();
+    const steps=STEPS-S.troll;
+    say(lost?'Oh no! Grumble got to the treasure!':'Uh oh! Grumble the troll stomps closer!');
+    showReveal(`<div class="piece trollp">${trollSVG()}</div><h2>${lost?'Grumble got there!':'Grumble stomps closer!'}</h2>
+      <p>${lost?'The troll reached the treasure first.':steps===1?'Just 1 more step and he gets the treasure. Hurry!':`${steps} more steps and he gets the treasure.`}</p>
+      <div class="row"><button class="gold" id="go">${lost?'Oh no…':`${nextName()}'s turn ➜`}</button></div>`);
+    $('go').onclick=()=>{hideReveal();if(lost)endGame();else nextTurn()};
+    $('go').focus();
+    return;
+  }
+  const h=S.head,fwd=OPP[h.from],opts=kind==='straight'?[fwd]:[LEFT[fwd],RIGHT[fwd]],valid=opts.filter(fits);
+  const pic=kind==='straight'?tileSVG(h.from,fwd):tileSVG('S','E');
+  if(!valid.length){
+    sfx('nope');
+    // back into the pile, swapped somewhere random so nobody remembers where it is
+    const others=S.slots.map((k,j)=>k&&j!==i?j:-1).filter(j=>j>=0);
+    if(others.length){const j=others[Math.floor(Math.random()*others.length)];[S.slots[i],S.slots[j]]=[S.slots[j],S.slots[i]]}
+    save();
+    showReveal(`<div class="piece">${pic}</div><h2>It doesn't fit!</h2>
+      <p>A ${kind==='straight'?'straight piece':'turn piece'} can't go on the end of the path right now. It goes back in the pile.</p>
+      <div class="row"><button class="gold" id="go">${nextName()}'s turn ➜</button></div>`);
+    $('go').onclick=()=>{hideReveal();drawPile();nextTurn()};
+    $('go').focus();
+    return;
+  }
+  pending={i,kind,valid};drawBoard();
+  if(kind==='straight'){
+    drawBanner('Put the straight piece down');
+    showReveal(`<div class="piece">${pic}</div><h2>A straight path!</h2><p>It goes on the glowing square.</p>
+      <div class="row"><button class="gold" id="go">Put it down</button></div>`);
+    $('go').onclick=()=>place(valid[0]);$('go').focus();
+  }else{
+    drawBanner('Which way should the path turn?');
+    showReveal(`<div class="piece">${pic}</div><h2>A turn!</h2><p>Which way should the path go? You can tap an arrow on the board too.</p>
+      <div class="row">${opts.map(d=>`<button class="${valid.includes(d)?'gold':'ghostb'} dir" data-exit="${d}" ${valid.includes(d)?'':'disabled'} aria-label="${WORD[d]}${valid.includes(d)?'':' (blocked)'}">${ARROW(d)}${WORD[d]}</button>`).join('')}</div>`);
+    $('reveal').querySelector('.dir:not(:disabled)').focus();
+  }
+}
+function place(exit){
+  if(!pending||!pending.valid.includes(exit))return;
+  const h=S.head,me=at(h.r,h.c);
+  S.placed[me]={from:h.from,to:exit};S.slots[pending.i]=null;pending=null;fresh.add(me);
+  let gotKey=false;
+  if(S.keys.includes(me)&&!S.got.includes(me)){S.got.push(me);gotKey=true}
+  const won=me===END&&exit==='E';
+  if(won)S.over='win';
+  else S.head={r:h.r+DIRS[exit][0],c:h.c+DIRS[exit][1],from:OPP[exit]};
+  save();hideReveal();drawBoard();drawPile();drawKeys(gotKey);
+  if(gotKey){sfx('key');const n=S.got.length;toast(n===3?'All 3 keys! 🗝️':`Key ${n} of 3!`);say(n===3?'You found all three keys! Now get to the treasure!':`You found a key! ${n} of 3.`)}
+  else sfx('place');
+  if(won){setTimeout(endGame,700);return}
+  setTimeout(nextTurn,gotKey?1300:650);
+}
+function nextTurn(){
+  S.turn=(S.turn+1)%4;busy=false;save();
+  drawPile();drawBanner();drawTurns();sfx('turn');
+  setTimeout(()=>say(names[S.turn]+"'s turn"),gotSpeechDelay());
+}
+const gotSpeechDelay=()=>TTS&&TTS.speaking?900:0;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1500)}
+
+/* ---------- start / end ---------- */
+function setup(){
+  const resume=loadSaved();
+  $('card').innerHTML=`<div class="big">Treasure Trek</div>
+   <p>Everybody is on the same team! Build a path through the forest to the treasure chest and pick up all 3 keys on the way, before Grumble the troll stomps down his trail and grabs it.</p>
+   <div class="names">${names.map((n,i)=>`<div>${avatar(i)}<input id="kn${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"></div>`).join('')}</div>
+   <div class="row">${resume?`<button class="gold" id="cont">Continue game (${resume.got.length} of 3 keys)</button><button class="ghostb" id="start">Start a new game</button>`:'<button class="gold" id="start">Start the game</button>'}</div>
+   <p class="small">Volume up! Tap a kid at the bottom to change whose turn it is.</p>`;
+  $('start').onclick=()=>{readNames();newGame();begin()};
+  if(resume)$('cont').onclick=()=>{readNames();S=resume;S.turn=(+S.turn||0)%4;begin()};
+  $('ov').hidden=false;playing=false;
+}
+function readNames(){
+  names=names.map((n,i)=>$('kn'+i).value.trim()||'Kid '+(i+1));
+  try{localStorage.setItem('bb-kids2',JSON.stringify(names))}catch(e){}
+}
+function begin(){
+  pending=null;busy=false;playing=true;hideReveal();$('ov').hidden=true;
+  ac();primeSpeech();keepAwake();save();drawAll();sfx('turn');
+  setTimeout(()=>say(names[S.turn]+"'s turn"),300);
+}
+function endGame(){
+  const win=S.over==='win';busy=true;
+  sfx(win?'win':'lose');
+  if(win){say('You did it! You got the treasure!');confetti()}
+  else say('Grumble got the treasure. Try again!');
+  $('card').innerHTML=`<div class="big">${win?'You got the treasure!':'Grumble got it!'}</div>
+    <div class="endart">${win?names.map((n,i)=>avatar(i)).join('')+CHEST:trollSVG()+CHEST}</div>
+    <p>${win?'Great teamwork! You found all 3 keys and beat the troll.':'The troll reached the chest first. Want to try again?'}</p>
+    <div class="row"><button class="gold" id="again">Play again</button><button class="ghostb" id="look">Look at the board</button></div>`;
+  $('ov').hidden=false;
+  $('again').onclick=()=>{newGame();begin()};
+  $('look').onclick=()=>{$('ov').hidden=true;drawBanner(win?'You got the treasure! 🎉':'Grumble got the treasure');};
+}
+function confetti(){
+  const box=document.createElement('div');box.className='confetti';
+  const cols=['#ffc93c','#ff6b57','#2fd07a','#8d7be0','#5ec8ff','#fff'];
+  for(let i=0;i<90;i++){const p=document.createElement('i');p.style.left=Math.random()*100+'%';p.style.background=cols[i%cols.length];
+    p.style.animationDuration=(1.8+Math.random()*1.8)+'s';p.style.animationDelay=Math.random()*.8+'s';box.appendChild(p)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),4500);
+}
+function rules(){
+  $('card').innerHTML=`<div class="big">How to play</div>
+   <ul>
+    <li>Everyone plays together as one team. Take turns: when it's your turn, tap a face-down piece.</li>
+    <li><b>Path piece:</b> it goes on the glowing square at the end of the path. A straight piece keeps going. A turn piece turns, and you choose which way.</li>
+    <li>If a piece can't go on the end of the path, it goes back in the pile.</li>
+    <li>Run the path over all 3 <b>keys</b>, then into the <b>treasure chest</b> in the bottom corner.</li>
+    <li><b>Troll piece:</b> Grumble stomps one step down his trail. If he reaches the chest first, he keeps the treasure!</li>
+   </ul>
+   <div class="row"><button class="gold" id="ok">Got it</button></div>`;
+  $('ov').hidden=false;$('ok').onclick=()=>{$('ov').hidden=true;if(!playing)setup()};
+}
+
+/* ---------- layout: size the board squares and pile pieces to fit the screen ---------- */
+function fit(){
+  const m=$('main').getBoundingClientRect(),W=m.width-20,H=m.height-8,port=innerHeight>innerWidth;
+  const u=Math.max(26,Math.floor(port?Math.min(W/7.7,H*.56/6):Math.min(H/6,W*.55/7.7)));
+  document.documentElement.style.setProperty('--u',u+'px');
+  requestAnimationFrame(()=>{
+    const p=$('pilewrap').getBoundingClientRect(),n=S?S.slots.length:43,g=5;let best=0,bc=9;
+    for(let cols=3;cols<=n;cols++){const rows=Math.ceil(n/cols),t=Math.min((p.width-(cols-1)*g)/cols,(p.height-(rows-1)*g)/rows);if(t>best){best=t;bc=cols}}
+    const st=document.documentElement.style;st.setProperty('--t',Math.max(18,Math.floor(Math.min(best,90)))+'px');st.setProperty('--cols',bc);
+  });
+}
+addEventListener('resize',fit);
+if(window.ResizeObserver)new ResizeObserver(fit).observe($('main'));
+
+/* ---------- taps ---------- */
+$('pile').onclick=e=>{const b=e.target.closest('.tile');if(b)pick(+b.dataset.i)};
+$('board').onclick=e=>{
+  const a=e.target.closest('[data-exit]');if(a){place(a.dataset.exit);return}
+  if(e.target.closest('[data-place]')&&pending)place(pending.valid[0]);
+};
+$('reveal').onclick=e=>{const a=e.target.closest('.dir');if(a&&!a.disabled)place(a.dataset.exit)};
+$('turns').onclick=e=>{const b=e.target.closest('.kid');if(!b||!S)return;S.turn=+b.dataset.i;save();drawTurns();if(!S.over)drawBanner(lastSub)};
+$('snd').onclick=()=>{sound=!sound;$('snd').innerHTML=sound?'Sound<span class="wide">: on</span>':'<s>Sound</s><span class="wide">: off</span>';$('snd').setAttribute('aria-pressed',sound);if(!sound&&TTS)try{TTS.cancel()}catch(e){};if(sound)ac()};
+$('rules').onclick=rules;
+$('new').onclick=setup;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden&&playing&&!S.over)$('ov').hidden=true});
+
+newGame();drawAll();setup();
+
+// ---------- updates ----------
+// Home Screen apps usually resume instead of relaunching, so check for a new version whenever the
+// page comes back to the foreground. When a new version takes over, reload once (game is saved as it goes).
+if('serviceWorker' in navigator){
+  const hadController=!!navigator.serviceWorker.controller;
+  let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!hadController||reloading)return;
+    reloading=true;location.reload();
+  });
+  navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'}).then(reg=>{
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
