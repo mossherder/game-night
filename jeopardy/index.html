@@ -322,11 +322,11 @@ function showClue(k,val,onlyTeam,isDD){
   thinkMusic(isDD);startTimer();
   $('rst').onclick=()=>{thinkMusic(isDD);startTimer()};
   $('rev').onclick=()=>{
-    stopTimer();stopMusic();say('The answer is: '+(sp||a));sfx('reveal');
+    stopTimer();stopMusic();say(sp||a);sfx('reveal');
     $('card').innerHTML=`<div class="tag">${whoTag()}${esc(c.n)} · ${val}</div><div class="clue">${esc(q)}</div><div class="ans">${esc(a)}</div>
      <p>Did you get it right?</p>
      <div class="row"><button class="ok" id="yes">Yes! +${val}</button><button class="no" id="nope">No −${val}</button><button class="ghost" id="skip">Skip (no points)</button><button class="ghost" id="hear">Hear it again</button></div>`;
-    $('hear').onclick=()=>say('The answer is: '+(sp||a));
+    $('hear').onclick=()=>say(sp||a);
     let judged=false;const j=f=>()=>{if(judged)return;judged=true;f()};
     $('yes').onclick=j(()=>{score(0,val);stars[turn]++;sfx('right');setTimeout(()=>{nextTurn();close()},500)});
     $('nope').onclick=j(()=>{score(0,-val);sfx('wrong');setTimeout(()=>{nextTurn();close()},600)});
@@ -364,7 +364,7 @@ function finalRound(){
     thinkMusic();startTimer();
     $('frst').onclick=()=>{thinkMusic();startTimer()};
     $('frev').onclick=()=>{
-      stopTimer();stopMusic();say('The answer is: '+FINAL.ans);sfx('reveal');
+      stopTimer();stopMusic();say(FINAL.ans);sfx('reveal');
       $('card').innerHTML=`<div class="tag">Final round · ${esc(FINAL.cat)} · bet ${bet}</div><div class="clue">${esc(FINAL.clue)}</div><div class="ans">${esc(FINAL.ans)}</div>
        <p>Did you get it right?</p>
        <div class="row"><button class="ok" id="fy">Yes! +${bet}</button><button class="no" id="fn">No −${bet}</button></div>`;
