@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Brain Blast Round 3</title>
+<title>Jeopardy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -89,7 +89,7 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:6px 10px;mi
 </head>
 <body>
 <header class="top">
-  <h1>Brain Blast 3</h1>
+  <h1>Jeopardy</h1>
   <div class="tools">
     <button id="snd" aria-pressed="true">Music: on</button>
     <button id="undo">Undo</button>
@@ -102,7 +102,7 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:6px 10px;mi
   <div id="teams" class="teams"></div>
 </main>
 <footer id="turns" class="turns" aria-label="Whose turn"></footer>
-<div class="rot"><svg width="90" height="90" viewBox="0 0 90 90" fill="none" stroke="#ffc93c" stroke-width="5" stroke-linecap="round"><rect x="28" y="10" width="34" height="58" rx="6"/><path d="M14 52a32 32 0 0 0 28 26M10 46l4 6 6-4"/></svg><b>Turn your phone sideways</b><span>Brain Blast plays in landscape.</span></div>
+<div class="rot"><svg width="90" height="90" viewBox="0 0 90 90" fill="none" stroke="#ffc93c" stroke-width="5" stroke-linecap="round"><rect x="28" y="10" width="34" height="58" rx="6"/><path d="M14 52a32 32 0 0 0 28 26M10 46l4 6 6-4"/></svg><b>Turn your phone sideways</b><span>Jeopardy plays in landscape.</span></div>
 <div id="ov" class="ov" hidden><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
 
 <script>
@@ -385,7 +385,7 @@ function winner(){
 /* ---------- setup ---------- */
 function setup(){
   const resume=loadSaved();
-  $('card').innerHTML=`<div class="big">Brain Blast 3</div><p>Type everyone's name, then take turns picking squares. The team shares one score!</p>
+  $('card').innerHTML=`<div class="big">Jeopardy</div><p>Type everyone's name, then take turns picking squares. The team shares one score!</p>
    <div class="names">${names.map((n,i)=>`<div>${avatar(i)}<input id="kn${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"></div>`).join('')}</div>
    <div class="row">${resume?`<button class="gold" id="cont">Continue game (${25-resume.used.length} clues left, ${resume.score} points)</button><button class="ghost" id="start">Start a new game</button>`:'<button class="gold" id="start">Start the game</button>'}</div>
    <p class="small">Volume up! Tap Show answer and the answer is read out loud (iPhone: turn the silent switch off). Need more time? Tap Reset timer. Tap a kid at the bottom to change whose turn it is.</p>`;
