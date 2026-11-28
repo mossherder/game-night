@@ -146,9 +146,25 @@ main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:0 10
 input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:4px 6px;min-height:36px;background:#fff;color:#123222;width:100%;text-align:center;user-select:text;-webkit-user-select:text}
 .endart{display:flex;justify-content:center;gap:12px;align-items:end;margin:4px 0 6px}
 .endart svg{height:clamp(70px,24vh,150px);width:auto}
-.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:10}
-.confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+/* end-of-game show: it keeps going until the game is left (Play again / New game / Home) */
+.fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:10}
+.fx .cf{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
+.horn{position:absolute;top:18px;width:clamp(80px,17vh,150px);animation:toot .55s ease-in-out infinite alternate;transform-origin:20% 70%}
+.horn.l{left:4px}.horn.r{right:4px;animation-delay:.27s}
+.horn.r svg{transform:scaleX(-1)}
+.horn svg{width:100%;height:auto;display:block;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
+@keyframes toot{from{transform:rotate(-8deg) scale(1)}to{transform:rotate(4deg) scale(1.12)}}
+.mnote{position:absolute;font:700 clamp(18px,5vh,32px)/1 sans-serif;color:var(--gold);text-shadow:0 2px 0 #000;animation:float 1.6s ease-out forwards}
+@keyframes float{from{opacity:1;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(var(--dx),40px) scale(1.3) rotate(20deg)}}
+.fx.rain{background:linear-gradient(rgba(20,40,80,.35),rgba(20,40,80,.1))}
+.drop{position:absolute;top:-60px;width:2px;height:46px;border-radius:2px;background:linear-gradient(rgba(180,215,255,0),rgba(180,215,255,.85));transform:rotate(12deg);animation:rain linear infinite}
+@keyframes rain{to{transform:translate(-22vh,115vh) rotate(12deg)}}
+.flash{position:absolute;inset:0;background:#e8f0ff;opacity:0;animation:flash .5s ease-out forwards}
+@keyframes flash{0%{opacity:.55}15%{opacity:.1}25%{opacity:.45}100%{opacity:0}}
+.bolt{position:absolute;top:0;width:clamp(60px,14vh,120px);animation:bolt .6s ease-out forwards}
+.bolt svg{width:100%;height:auto;display:block;filter:drop-shadow(0 0 10px #fff6a8) drop-shadow(0 0 22px #9fc4ff)}
+@keyframes bolt{0%,30%{opacity:1}15%{opacity:.3}100%{opacity:0}}
 .toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:var(--gold);color:#2a1d00;font:400 clamp(18px,4vh,28px)/1.1 Bungee,sans-serif;padding:10px 20px;border-radius:14px;z-index:8;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:pop .25s ease-out;pointer-events:none;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -481,22 +497,23 @@ function setup(){
    <p class="small">Volume up! Tap a kid at the bottom to change whose turn it is.</p>`;
   $('start').onclick=()=>{readNames();newGame();begin()};
   if(resume)$('cont').onclick=()=>{readNames();S=resume;S.turn=(+S.turn||0)%4;begin()};
-  $('ov').hidden=false;playing=false;
+  $('ov').hidden=false;playing=false;stopShow();
 }
 function readNames(){
   names=names.map((n,i)=>$('kn'+i).value.trim()||'Kid '+(i+1));
   GameNight.saveNames(names);
 }
 function begin(){
-  gameNo++;pending=null;busy=false;playing=true;hideReveal();$('ov').hidden=true;
+  stopShow();gameNo++;pending=null;busy=false;playing=true;hideReveal();$('ov').hidden=true;
   keepAwake();save();drawAll();sfx('turn');
   say(names[S.turn]+"'s turn");
 }
 function endGame(){
   const win=S.over==='win';busy=true;
   sfx(win?'win':'lose');
-  if(win){say('You did it! You got the treasure!');confetti()}
+  if(win)say('You did it! You got the treasure!');
   else say('Grumble got the treasure. Try again!');
+  startShow(win);
   $('card').innerHTML=`<div class="big">${win?'You got the treasure!':'Grumble got it!'}</div>
     <div class="endart">${win?names.map((n,i)=>avatar(i)).join('')+CHEST:trollSVG()+CHEST}</div>
     <p>${win?'Great teamwork! You found all 3 keys and beat the dragon.':'The dragon reached the chest first. Want to try again?'}</p>
@@ -505,12 +522,93 @@ function endGame(){
   $('again').onclick=()=>{newGame();begin()};
   $('look').onclick=()=>{$('ov').hidden=true;drawBanner(win?'You got the treasure! 🎉':'Grumble got the treasure');};
 }
-function confetti(){
-  const box=document.createElement('div');box.className='confetti';
-  const cols=['#ffc93c','#ff6b57','#2fd07a','#8d7be0','#5ec8ff','#fff'];
-  for(let i=0;i<90;i++){const p=document.createElement('i');p.style.left=Math.random()*100+'%';p.style.background=cols[i%cols.length];
-    p.style.animationDuration=(1.8+Math.random()*1.8)+'s';p.style.animationDelay=Math.random()*.8+'s';box.appendChild(p)}
-  document.body.appendChild(box);setTimeout(()=>box.remove(),4500);
+/* ---------- end-of-game show: music, plus confetti + trumpets (win) or rain + lightning (lose) ----------
+   Runs until the game is left. Music is built from oscillators (no sound files) and loops. */
+const TRUMPET=`<svg viewBox="0 0 120 70" aria-hidden="true"><path d="M8 34h52" stroke="#b8860b" stroke-width="9" stroke-linecap="round"/>
+ <path d="M8 34h52" stroke="#ffd54a" stroke-width="5" stroke-linecap="round"/>
+ <path d="M58 30 L112 6 Q120 35 112 64 L58 40 Z" fill="#ffc93c" stroke="#8a5a00" stroke-width="3" stroke-linejoin="round"/>
+ <ellipse cx="112" cy="35" rx="6" ry="29" fill="#ffe58a" stroke="#8a5a00" stroke-width="3"/>
+ <path d="M22 34v-14M32 34v-14M42 34v-14" stroke="#8a5a00" stroke-width="4" stroke-linecap="round"/>
+ <circle cx="22" cy="18" r="4" fill="#fff3c4" stroke="#8a5a00" stroke-width="2"/><circle cx="32" cy="18" r="4" fill="#fff3c4" stroke="#8a5a00" stroke-width="2"/><circle cx="42" cy="18" r="4" fill="#fff3c4" stroke="#8a5a00" stroke-width="2"/>
+ <path d="M20 34 Q30 52 50 38" fill="none" stroke="#b8860b" stroke-width="4"/>
+ <rect x="2" y="29" width="8" height="10" rx="2" fill="#8a5a00"/><path d="M70 30l30-10" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/></svg>`;
+const BOLT=`<svg viewBox="0 0 60 140" aria-hidden="true"><path d="M34 0 L8 66 H28 L14 140 L54 52 H33 L48 0 Z" fill="#fff9c4" stroke="#ffe066" stroke-width="3" stroke-linejoin="round"/></svg>`;
+let show=null;
+const mid=n=>440*Math.pow(2,(n-69)/12);
+// [midi note (0 = rest), length in eighth notes]; each line is one bar of 8
+const WIN_TUNE={bpm:132,lead:[[72,1],[76,1],[79,1],[76,1],[72,1],[76,1],[79,2], [77,1],[81,1],[84,1],[81,1],[79,2],[0,2],
+  [76,1],[79,1],[84,1],[79,1],[77,1],[76,1],[74,2], [72,1],[74,1],[76,1],[79,1],[84,2],[0,2]],bass:[48,53,43,48]};
+const LOSE_TUNE={bpm:76,lead:[[69,2],[67,2],[65,2],[64,2], [65,2],[64,2],[62,4], [64,2],[62,2],[60,2],[59,2], [57,6],[0,2]],bass:[45,50,40,45]};
+function playTune(c,dest,t0,T,win){
+  const e=60/T.bpm/2;let t=t0;
+  const tone=(f,at,d,type,vol,lp)=>{const o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();
+    o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=lp;
+    g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.02);g.gain.setValueAtTime(vol,at+d*.6);g.gain.exponentialRampToValueAtTime(.0001,at+d);
+    o.connect(fl).connect(g).connect(dest);o.start(at);o.stop(at+d+.05)};
+  for(const [n,len] of T.lead){if(n){
+    if(win){tone(mid(n),t,len*e*.92,'sawtooth',.11,2400);tone(mid(n)*2,t,len*e*.6,'square',.025,3000)} // brassy
+    else tone(mid(n),t,len*e*.95,'triangle',.22,1400)}
+    t+=len*e}
+  T.bass.forEach((n,b)=>{const bt=t0+b*8*e;
+    if(win)for(let q=0;q<4;q++)tone(mid(n+(q%2?7:0)),bt+q*2*e,e*1.6,'triangle',.2,900);
+    else tone(mid(n),bt,8*e*.98,'triangle',.2,600)});
+  if(win)for(let q=0;q<16;q++)if(q%2)drum(c,dest,t0+q*2*e,.12,.09,2500); // snare on 2 and 4
+  return t-t0;
+}
+let noiseB=null;
+function drum(c,dest,at,dur,vol,hp,lp){
+  if(!noiseB){noiseB=c.createBuffer(1,c.sampleRate*3,c.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();s.buffer=noiseB;
+  f.type=lp?'lowpass':'highpass';f.frequency.value=lp||hp;
+  g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+dur);
+  s.connect(f).connect(g).connect(dest);s.start(at,Math.random()*.4);s.stop(at+dur+.05);
+}
+function thunder(){
+  if(!show||!show.g||!sound)return;const c=show.c,t=c.currentTime+.05;
+  if(c.state!=='running'||(A.isTalking&&A.isTalking()))return;
+  drum(c,show.g,t,.25,.5,0,2500);drum(c,show.g,t+.08,2.4,.45,0,320); // crack, then a long rumble
+}
+function startShow(win){
+  stopShow();
+  const box=document.createElement('div');box.className='fx'+(win?'':' rain');document.body.appendChild(box);
+  show={win,box,timers:[],g:null,c:null,next:0,ok:performance.now()+(win?2000:2600)}; // let the jingle and voice finish first
+  const every=(ms,fn)=>show.timers.push(setInterval(fn,ms));
+  if(win){
+    box.insertAdjacentHTML('beforeend',`<div class="horn l">${TRUMPET}</div><div class="horn r">${TRUMPET}</div>`);
+    const cols=['#ffc93c','#ff6b57','#2fd07a','#8d7be0','#5ec8ff','#fff'];
+    const sprinkle=n=>{for(let i=0;i<n;i++){const p=document.createElement('i');p.className='cf';p.style.left=Math.random()*100+'%';
+      p.style.background=cols[(Math.random()*cols.length)|0];p.style.animationDuration=(2+Math.random()*2)+'s';p.style.animationDelay=Math.random()*.6+'s';
+      if(Math.random()<.3)p.style.borderRadius='50%';p.onanimationend=()=>p.remove();box.appendChild(p)}};
+    sprinkle(80);every(600,()=>{if(!document.hidden)sprinkle(14)});
+    every(700,()=>{if(document.hidden)return;const right=Math.random()<.5,n=document.createElement('div');n.className='mnote';
+      n.textContent=Math.random()<.5?'♪':'♫';n.style.top=(20+Math.random()*30)+'px';n.style[right?'right':'left']=(90+Math.random()*40)+'px';
+      n.style.setProperty('--dx',(right?-1:1)*(30+Math.random()*40)+'px');n.onanimationend=()=>n.remove();box.appendChild(n)});
+  }else{
+    for(let i=0;i<70;i++){const d=document.createElement('i');d.className='drop';d.style.left=(Math.random()*125)+'%';
+      d.style.animationDuration=(.55+Math.random()*.5)+'s';d.style.animationDelay=(-Math.random()*1.2)+'s';d.style.opacity=.5+Math.random()*.5;box.appendChild(d)}
+    const strike=()=>{if(!show||show.box!==box)return;
+      if(!document.hidden){const f=document.createElement('div');f.className='flash';f.onanimationend=()=>f.remove();box.appendChild(f);
+        const b=document.createElement('div');b.className='bolt';b.innerHTML=BOLT;b.style.left=(5+Math.random()*80)+'%';
+        if(Math.random()<.5)b.style.transform='scaleX(-1)';b.onanimationend=()=>b.remove();box.appendChild(b);
+        if(performance.now()>show.ok)setTimeout(thunder,250)}
+      show.timers.push(setTimeout(strike,2200+Math.random()*3500))};
+    show.timers.push(setTimeout(strike,900));
+  }
+  if(A&&A.ctx()){show.c=A.ctx();show.g=show.c.createGain();show.g.gain.value=.8;show.g.connect(A.out());
+    every(250,()=>{ // keep about half a second of music queued up
+      const c=show.c,quiet=!sound||document.hidden||c.state!=='running'||(A.isTalking&&A.isTalking());
+      show.g.gain.value=sound?.8:0;
+      if(quiet||performance.now()<show.ok){if(c.state!=='running'&&sound&&!document.hidden)A.wake();show.next=0;return}
+      if(show.next<c.currentTime)show.next=c.currentTime+.1;
+      if(show.next-c.currentTime<.6)show.next+=playTune(c,show.g,show.next,win?WIN_TUNE:LOSE_TUNE,win)+(win?0:.4);
+    });
+  }
+}
+function stopShow(){
+  if(!show)return;const s=show;show=null;
+  s.timers.forEach(t=>{clearInterval(t);clearTimeout(t)});s.box.remove();
+  if(s.g){try{const t=s.c.currentTime;s.g.gain.cancelScheduledValues(t);s.g.gain.setValueAtTime(s.g.gain.value,t);s.g.gain.linearRampToValueAtTime(0,t+.15)}catch(e){}
+    setTimeout(()=>{try{s.g.disconnect()}catch(e){}},300)}
 }
 function rules(){
   $('card').innerHTML=`<div class="big">How to play</div>
