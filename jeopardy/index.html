@@ -119,7 +119,8 @@ input{font:inherit;font-size:16px;border:0;border-radius:8px;padding:6px 10px;mi
 <script src="../audio.js"></script>
 <script>
 {
-const CATS=[
+// Two boards. Board 1 is the original; board 2 keeps the 100s just as easy but makes the 400s and 500s harder.
+const CATS1=[
  {n:'Animal Kingdom',q:[
   ['This is the tallest animal in the world.','The giraffe'],
   ['A group of lions is called this.','A pride'],
@@ -151,8 +152,44 @@ const CATS=[
   ['This poet wrote the book "I Know Why the Caged Bird Sings."','Maya Angelou'],
   ['This NASA mathematician helped send astronauts into orbit. The movie Hidden Figures tells her story.','Katherine Johnson']]}
 ];
+const CATS2=[
+ {n:'Outer Space',q:[
+  ['This is the planet we live on.','Earth'],
+  ['This planet is famous for its big, beautiful rings.','Saturn'],
+  ['In 1969, he became the first person to walk on the Moon.','Neil Armstrong'],
+  ['This is the hottest planet in our solar system, even though it is not the closest to the Sun.','Venus'],
+  ['Olympus Mons, the biggest volcano in the whole solar system, is on this planet.','Mars']]},
+ {n:'Disney & Pixar',q:[
+  ['In Frozen, this snowman loves warm hugs.','Olaf'],
+  ['In Toy Story, this space ranger says "To infinity and beyond!"','Buzz Lightyear'],
+  ['In Moana, this demigod has magic tattoos and a giant fish hook.','Maui'],
+  ['In Encanto, Mirabel belongs to this magical family.','The Madrigals','The Madrigal family'],
+  ['In Up, Carl ties thousands of balloons to his house to fly to this waterfall in South America.','Paradise Falls']]},
+ {n:'Video Games',q:[
+  ['In Minecraft, this green creature sneaks up on you and explodes.','A Creeper'],
+  ['This super-fast blue hedgehog loves gold rings.','Sonic'],
+  ['In Mario Kart, this shell flies ahead and hits whoever is in first place.','The blue shell','The blue spiny shell'],
+  ['When Pikachu evolves with a Thunder Stone, it becomes this Pokémon.','Raichu'],
+  ['This video game company made Sonic the Hedgehog.','Sega']]},
+ {n:'Human Body',q:[
+  ['This organ in your chest pumps blood all around your body.','The heart'],
+  ['Your skeleton is made of these.','Bones'],
+  ['This is the biggest organ of your body. It covers you from head to toe.','Your skin'],
+  ['The longest bone in your body is in your thigh. It is called this.','The femur'],
+  ['The smallest bone in your body is in your ear and is named after part of a horse saddle. It is called this.','The stirrup (stapes)','The stirrup, also called the stapes']]},
+ {n:'Black History',q:[
+  ['He gave the famous "I Have a Dream" speech in 1963.','Martin Luther King Jr.','Martin Luther King Junior'],
+  ['In 1955, she would not give up her seat on a bus in Montgomery, Alabama.','Rosa Parks'],
+  ['She escaped slavery and then led many others to freedom on the Underground Railroad.','Harriet Tubman'],
+  ['This tennis star won 23 Grand Slam singles titles, more than any other player of her time.','Serena Williams'],
+  ['In 1992, she became the first African American woman to travel into space.','Mae Jemison']]}
+];
+const FINAL2={cat:'Planet Earth',clue:'The biggest desert in the world is not hot and sandy. It is covered in ice! Name it.',ans:'Antarctica'};
 const VALS=[100,200,300,400,500];
-const FINAL={cat:'Around the World',clue:'This river in Africa is one of the longest rivers in the world. It flows north through Egypt.',ans:'The Nile River'};
+const FINAL1={cat:'Around the World',clue:'This river in Africa is one of the longest rivers in the world. It flows north through Egypt.',ans:'The Nile River'};
+const BOARDS=[{cats:CATS1,final:FINAL1},{cats:CATS2,final:FINAL2}];
+let board=1,CATS=CATS2,FINAL=FINAL2;
+function useBoard(b){board=BOARDS[b]?b:0;CATS=BOARDS[board].cats;FINAL=BOARDS[board].final}
 const SECS=30;
 const $=id=>document.getElementById(id);
 const {esc,avatar}=GameNight;
@@ -266,7 +303,7 @@ function drawTurns(){
 }
 function nextTurn(){turn=(turn+1)%4;drawTurns();save()}
 let playing=false;
-function save(){if(!playing)return;try{localStorage.setItem('bb3-game',JSON.stringify({score:teams[0].score,used:[...used],turn,dd,finalDone,right}))}catch(e){}}
+function save(){if(!playing)return;try{localStorage.setItem('bb3-game',JSON.stringify({score:teams[0].score,used:[...used],turn,dd,finalDone,right,board}))}catch(e){}}
 function loadSaved(){try{const g=JSON.parse(localStorage.getItem('bb3-game')||'null');if(g&&Array.isArray(g.used))return g}catch(e){}return null}
 function whoTag(){return `<span class="who">${avatar(turn)}${esc(names[turn])}'s turn</span>`}
 $('turns').onclick=e=>{const b=e.target.closest('.kid');if(!b)return;turn=+b.dataset.i;drawTurns();save()};
@@ -377,17 +414,18 @@ function setup(){
   const resume=loadSaved();
   $('card').innerHTML=`<div class="big">Jeopardy</div><p>Type everyone's name, then take turns picking squares. The team shares one score!</p>
    <div class="names">${names.map((n,i)=>`<div>${avatar(i)}<input id="kn${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i+1} name"></div>`).join('')}</div>
-   <div class="row">${resume?`<button class="gold" id="cont">Continue game (${25-resume.used.length} clues left, ${resume.score} points)</button><button class="ghost" id="start">Start a new game</button>`:'<button class="gold" id="start">Start the game</button>'}</div>
+   <div class="row">${resume?`<button class="gold" id="cont">Continue game (${25-resume.used.length} clues left, ${resume.score} points)</button>`:''}<button class="${resume?'ghost':'gold'}" id="start">Start the new board</button><button class="ghost" id="start1">Play the first board</button></div>
    <p class="small">Volume up! Tap Show answer and the answer is read out loud (iPhone: turn the silent switch off). Need more time? Tap Reset timer. Tap a kid at the bottom to change whose turn it is.</p>`;
-  $('start').onclick=()=>{
-    readNames();
+  const fresh=b=>()=>{
+    readNames();useBoard(b);
     teams=[{name:'Team',score:0}];
     used=new Set();hist=[];right=0;finalDone=false;turn=0;
     dd=Math.floor(Math.random()*5)+'-'+(Math.floor(Math.random()*3)+2);
     begin();
   };
+  $('start').onclick=fresh(1);$('start1').onclick=fresh(0);
   if(resume)$('cont').onclick=()=>{
-    readNames();
+    readNames();useBoard(+resume.board||0); // saves from before there were two boards are board 1
     teams=[{name:'Team',score:+resume.score||0}];
     used=new Set(resume.used.map(String));hist=[];right=+resume.right||0;finalDone=!!resume.finalDone;
     turn=(+resume.turn||0)%4;dd=String(resume.dd||'');
