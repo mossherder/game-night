@@ -43,6 +43,8 @@ header p{margin:10px 0 0;color:var(--muted);font-size:clamp(16px,2.4vw,20px);fon
 .art.dice b.h{background:#ffd866;box-shadow:0 0 0 3px var(--gold),0 4px 0 #a26f00;transform:translateY(-10%)}
 .art.dice i{width:70%;aspect-ratio:1;border-radius:50%;background:#14183a;place-self:center}
 .info{padding:14px 8px 16px}
+.art.quest{display:block;padding:0;background:#050403;position:relative}
+.art.quest svg{display:block;width:100%;height:100%}
 .info h2{margin:0;font:400 26px/1.1 Bungee,sans-serif;color:var(--gold)}
 .info p{margin:6px 0 0;color:#d6dcff;font-weight:500}
 @media(prefers-reduced-motion:reduce){.game{transition:none}.game:hover{transform:none}}
@@ -86,6 +88,25 @@ header p{margin:10px 0 0;color:var(--muted);font-size:clamp(16px,2.4vw,20px);fon
       <div class="info">
         <h2>Yahtzee</h2>
         <p>Dice game for 4 players. Roll, hold, and fill your scorecard.</p>
+      </div>
+    </a>
+    <a class="game" href="quest/">
+      <div class="art quest" aria-hidden="true">
+        <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="qG"><stop offset="0" stop-color="#8dffb8" stop-opacity=".55"/><stop offset="1" stop-color="#1fd36a" stop-opacity="0"/></radialGradient>
+          <radialGradient id="qF" cx=".5" cy=".75" r=".65"><stop offset="0" stop-color="#f2fff6"/><stop offset=".35" stop-color="#9dffc0"/><stop offset="1" stop-color="#18b85c" stop-opacity="0"/></radialGradient>
+          <linearGradient id="qS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f574b"/><stop offset="1" stop-color="#1c1915"/></linearGradient>
+          <linearGradient id="qD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0473e"/><stop offset="1" stop-color="#4a0806"/></linearGradient></defs>
+          <rect width="160" height="90" fill="#0b0a09"/><circle cx="80" cy="52" r="60" fill="url(#qG)"/>
+          <path d="M48 90 V44 Q48 22 80 20 Q112 22 112 44 V90Z" fill="url(#qS)"/><path d="M58 90 V46 Q58 31 80 30 Q102 31 102 46 V90Z" fill="#141210"/>
+          <circle cx="80" cy="60" r="15" fill="none" stroke="#5cff95" stroke-width="1.6" opacity=".9"/><circle cx="80" cy="60" r="11" fill="none" stroke="#5cff95" stroke-width=".7" opacity=".7"/>
+          <g transform="translate(22 46)"><circle cx="4" cy="2" r="10" fill="url(#qG)"/><path d="M4 -6 Q8 1 6 5 Q4 7 2 5 Q0 1 4 -6Z" fill="url(#qF)"/><rect x="1" y="7" width="6" height="22" fill="#1d1d22"/></g>
+          <g transform="translate(130 50)"><circle cx="4" cy="2" r="10" fill="url(#qG)"/><path d="M4 -6 Q8 1 6 5 Q4 7 2 5 Q0 1 4 -6Z" fill="url(#qF)"/><rect x="1" y="7" width="6" height="22" fill="#1d1d22"/></g>
+          <g transform="translate(118 62) rotate(-14)"><polygon points="10,0 19,5 19,15 10,20 1,15 1,5" fill="#4a0806"/><polygon points="10,4 16,14 4,14" fill="url(#qD)"/><text x="10" y="12.6" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff4dc" font-family="Georgia,serif">20</text></g>
+        </svg>
+      </div>
+      <div class="info">
+        <h2>Quest</h2>
+        <p>A dice-rolling fantasy adventure. Pass the phone, roll the d20, beat the boss. Tonight: The Hollow King's Tomb.</p>
       </div>
     </a>
   </main>
