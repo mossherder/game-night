@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Corner Clash</title>
+<meta name="apple-mobile-web-app-title" content="Game Night">
+<meta name="theme-color" content="#060a26">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Corner Clash: 4 colours race to cover a 20x20 board with their pieces.
+   A new piece must touch one of your own pieces at a corner, and never along a side.
+   TV-first: board on the left, the current player's pieces on the right. */
+:root{--bg:#060a26;--ink:#eef1ff;--muted:#aab3e6;--gold:#ffc93c;--panel:#131c52;--line:#26338a;
+  --p0:#ff6b57;--p1:#3ec6ff;--p2:#2fd07a;--p3:#c88bff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 30% 0%,#14207a 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);
+  font:16px/1.3 "Baloo 2",system-ui,sans-serif;overflow:hidden;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;font-weight:700;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:inherit}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px}
+.brand{display:flex;align-items:center;gap:8px}
+h1{font:400 clamp(16px,3.2vw,30px)/1 Bungee,sans-serif;margin:0;color:var(--gold);white-space:nowrap}
+.home{display:grid;place-items:center;width:40px;height:36px;border-radius:10px;background:var(--panel);color:var(--ink);text-decoration:none;flex:none;-webkit-tap-highlight-color:transparent}
+.home:active{transform:scale(.94)}
+.home:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tools{display:flex;gap:6px}
+.tools button{background:var(--panel);font-size:14px;min-height:36px;padding:4px 12px;white-space:nowrap}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,min(46vw,560px));gap:12px;padding:0 10px 10px;min-height:0}
+
+/* ---------- board ---------- */
+.boardWrap{display:grid;place-items:center;min-height:0;min-width:0}
+.board{--n:20;display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:1px;padding:4px;
+  background:#0a1040;border-radius:12px;box-shadow:0 0 0 3px var(--line),0 14px 36px rgba(0,0,0,.6);touch-action:none;user-select:none;-webkit-user-select:none;
+  width:var(--bs,80vmin);height:var(--bs,80vmin)}
+.board i{background:#16205e;border-radius:2px;position:relative}
+.board i.s0,.board i.s1,.board i.s2,.board i.s3{border-radius:3px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.25)}
+.board i.s0{background:var(--p0)}.board i.s1{background:var(--p1)}.board i.s2{background:var(--p2)}.board i.s3{background:var(--p3)}
+.board i.new{animation:landed 1s ease}
+@keyframes landed{0%{filter:brightness(1.7)}100%{filter:none}}
+/* start corners, and the corner spots where the current colour may grow */
+.board i.start::after,.board i.dot::after{content:"";position:absolute;inset:28%;border-radius:50%;background:var(--dc);opacity:.85}
+.board i.start::after{inset:14%;border-radius:3px;opacity:.5;animation:pulse 1.4s ease-in-out infinite}
+.board i.dot::after{opacity:.55}
+@keyframes pulse{50%{opacity:.95}}
+/* the piece being placed */
+.board i.g{background:var(--gc);opacity:.8;box-shadow:inset 0 0 0 2px #fff;z-index:1}
+.board i.g.bad{background:#5a1630;opacity:.95;box-shadow:inset 0 0 0 2px #ff4d6d}
+.board i.g::after{display:none}
+
+/* ---------- side panel ---------- */
+.side{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0;background:rgba(19,28,82,.6);border-radius:16px;padding:12px;position:relative}
+.turn{display:flex;align-items:center;gap:10px;min-width:0}
+.turn .av{width:clamp(44px,7vh,68px);flex:none;aspect-ratio:100/110;border-radius:12px;background:var(--pc);padding:3px 3px 0;overflow:hidden}
+.turn .av svg{display:block;width:100%;height:100%}
+.turn .who{font:400 clamp(20px,min(3vw,5vh),40px)/1.05 Bungee,sans-serif;color:var(--pc);text-shadow:0 3px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.turn .hint{color:var(--muted);font-weight:600;font-size:clamp(13px,min(1.5vw,2.6vh),19px);line-height:1.2}
+.ctrl{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:stretch}
+.preview{width:clamp(70px,13vh,120px);aspect-ratio:1;border-radius:12px;background:#0a1040;display:grid;place-items:center;padding:6px}
+.preview svg{width:100%;height:100%}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:6px}
+.btns button{background:var(--panel);font-size:clamp(13px,1.6vh,17px);display:flex;align-items:center;justify-content:center;gap:4px;padding:4px}
+.btns button svg{width:20px;height:20px;flex:none}
+.btns .place{grid-column:1/-1;background:linear-gradient(180deg,#ffd75e,#f2a900);color:#2a1d00;font:400 clamp(16px,min(2vw,3.4vh),26px)/1 Bungee,sans-serif;box-shadow:0 4px 0 #a26f00}
+.btns .place:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #a26f00}
+.btns .place:disabled{background:#2a3470;color:#7c86c4;box-shadow:none;opacity:1}
+.tray{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;min-height:0;align-content:start;overflow:auto}
+.tray button{background:#0e1650;padding:5px;aspect-ratio:1;display:grid;place-items:center;border-radius:10px;box-shadow:inset 0 0 0 2px transparent}
+.tray button svg{width:100%;height:100%}
+.tray button.sel{background:#24359a;box-shadow:inset 0 0 0 3px var(--gold)}
+.tray button.used{visibility:hidden}
+.tray button.nofit{opacity:.3}
+.scores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.scores div{background:#0e1650;border-radius:10px;padding:4px 6px;border-bottom:4px solid var(--pc);text-align:center;overflow:hidden}
+.scores div.cur{background:#1b2878;box-shadow:0 0 0 2px var(--pc)}
+.scores div.off{opacity:.35}
+.scores b{display:block;font:400 clamp(11px,1.4vh,15px)/1.2 Bungee,sans-serif;color:var(--pc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scores span{font:400 clamp(16px,2.4vh,26px)/1.1 Bungee,sans-serif}
+.scores small{display:block;color:var(--muted);font-weight:600;font-size:12px;white-space:nowrap}
+
+.toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;text-align:center;z-index:3;
+  background:#0b1240;border:3px solid var(--gold);border-radius:16px;padding:14px 22px;box-shadow:0 20px 50px rgba(0,0,0,.7);transition:opacity .2s,transform .2s;width:max-content;max-width:90%}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast .big{font:400 clamp(22px,min(3.4vw,6vh),44px)/1.05 Bungee,sans-serif;color:var(--gold)}
+.toast .sm{font-weight:700;font-size:clamp(14px,min(1.8vw,3vh),22px)}
+
+/* ---------- setup and end screens ---------- */
+.over{position:fixed;inset:0;display:none;place-items:center;background:rgba(4,7,28,.9);z-index:5;padding:16px}
+.over.show{display:grid}
+.over .box{background:linear-gradient(180deg,#1d2a8c,#111a5c);border:3px solid var(--gold);border-radius:20px;padding:clamp(16px,3vh,32px) clamp(18px,4vw,40px);text-align:center;width:min(640px,100%);max-height:100%;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.7)}
+.over h2{margin:0;font:400 clamp(24px,min(5vw,7vh),52px)/1.05 Bungee,sans-serif;color:var(--gold);text-shadow:0 3px 0 #000}
+.over p{margin:8px 0 0;color:#d6dcff;font-weight:600}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:clamp(12px,3vh,22px) 0}
+.seat{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);border-radius:14px;padding:8px 10px;border-left:8px solid var(--pc);text-align:left;font-size:clamp(16px,2.4vh,22px)}
+.seat .av{width:48px;flex:none;aspect-ratio:100/110;border-radius:10px;background:var(--pc);padding:2px 2px 0;overflow:hidden}
+.seat .av svg{display:block;width:100%;height:100%}
+.seat.none .av{background:#2a3470}
+.seat small{display:block;color:var(--muted);font-weight:600;font-size:.7em}
+.seat b{font:400 1em/1.1 Bungee,sans-serif;color:var(--pc)}
+.seat.none b{color:#7c86c4}
+.rules{text-align:left;background:rgba(0,0,0,.2);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-weight:600;color:#d6dcff}
+.rules ul{margin:0;padding-left:20px}
+.rank{display:grid;gap:8px;margin:clamp(12px,3vh,24px) 0}
+.rank div{display:grid;grid-template-columns:2.2em 1fr auto;align-items:center;gap:10px;background:rgba(0,0,0,.25);border-radius:12px;padding:6px 14px;font-weight:800;font-size:clamp(16px,min(2.6vw,4.4vh),30px);border-left:6px solid var(--pc);text-align:left}
+.rank div:first-child{background:rgba(255,201,60,.18);font-size:clamp(20px,min(3.2vw,5.6vh),38px)}
+.rank b{font:400 1em/1 Bungee,sans-serif}
+.rank small{display:block;font:600 .5em/1.2 "Baloo 2",sans-serif;color:var(--muted)}
+.rank .s{font:400 1em/1 Bungee,sans-serif;color:var(--gold)}
+.big-btn{background:linear-gradient(180deg,#ffd75e,#f2a900);color:#2a1d00;font:400 clamp(18px,2.6vw,28px)/1 Bungee,sans-serif;padding:14px 26px;border-radius:14px;box-shadow:0 5px 0 #a26f00}
+.big-btn:disabled{background:#2a3470;color:#7c86c4;box-shadow:none}
+.link{background:none;color:var(--muted);text-decoration:underline;margin-top:10px;font-weight:600}
+
+/* Portrait (phone held upright): board on top, pieces underneath, the page scrolls */
+@media (orientation:portrait){
+  body{overflow:auto;height:auto;min-height:100dvh}
+  main{grid-template-columns:1fr;grid-template-rows:auto auto}
+  .side{grid-template-rows:auto auto auto auto}
+  .top h1{display:none}
+  .seats{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .board i.new,.board i.start::after{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <a class="home" href="../" aria-label="Back to Game Night" title="Back to Game Night"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <h1>Corner Clash</h1>
+  </div>
+  <div class="tools">
+    <button id="hintBtn" title="Show a move that fits">Hint</button>
+    <button id="undo" title="Take back the last move">Undo</button>
+    <button id="newgame">New game</button>
+  </div>
+</div>
+<main>
+  <div class="boardWrap" id="boardWrap"><div class="board" id="board" aria-label="Game board"></div></div>
+  <section class="side" id="side">
+    <div class="turn" id="turn"></div>
+    <div class="ctrl">
+      <div class="preview" id="preview" aria-hidden="true"></div>
+      <div class="btns">
+        <button id="rotL" title="Turn left (Q)" aria-label="Turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M4.6 10A8 8 0 1 1 6 17"/></svg></button>
+        <button id="flip" title="Flip over (F)" aria-label="Flip over"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 7L3 12l5 5z"/><path d="M16 7l5 5-5 5z"/></svg></button>
+        <button id="rotR" title="Turn right (E)" aria-label="Turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v6h-6"/><path d="M19.4 10A8 8 0 1 0 18 17"/></svg></button>
+        <button class="place" id="place">Place it</button>
+      </div>
+    </div>
+    <div class="tray" id="tray"></div>
+    <div class="scores" id="scores"></div>
+    <div class="toast" id="toast"><div class="big" id="tBig"></div><div class="sm" id="tSm"></div></div>
+  </section>
+</main>
+
+<div class="over" id="setup"><div class="box">
+  <h2>Who's playing?</h2>
+  <p>Tap a colour to change who plays it. One person can play two colours.</p>
+  <div class="seats" id="seats"></div>
+  <div class="rules"><ul>
+    <li>Your first piece covers your colour's corner square.</li>
+    <li>Every new piece must touch one of your pieces <b>corner to corner</b>, and never side to side.</li>
+    <li>Touching other colours is fine. When nothing fits, you're out.</li>
+    <li>1 point per square on the board. Use all 21 pieces for +15 (+5 more if the little 1-square went last).</li>
+  </ul></div>
+  <button class="big-btn" id="start">Start!</button><br>
+  <button class="link" id="cancelSetup">Back to the game</button>
+</div></div>
+
+<div class="over" id="over"><div class="box">
+  <h2 id="winner"></h2>
+  <div class="rank" id="rank"></div>
+  <button class="big-btn" id="again">Play again</button>
+</div></div>
+
+<script src="../common.js"></script>
+<script src="../audio.js"></script>
+<script>
+const N = 20;                                        // board size
+const COLORS = ['Red', 'Blue', 'Green', 'Purple'];   // seat colours, in turn order (clockwise from top-left)
+const CORNER = [[0, 0], [N - 1, 0], [N - 1, N - 1], [0, N - 1]];
+const SAVE = 'corner-clash-game', SEATS = 'corner-clash-seats';
+
+// The 21 pieces: every shape that can be made from 1 to 5 squares joined side to side.
+const PIECES = [
+  [[0,0]],
+  [[0,0],[1,0]],
+  [[0,0],[1,0],[2,0]], [[0,0],[0,1],[1,1]],
+  [[0,0],[1,0],[2,0],[3,0]], [[0,0],[0,1],[0,2],[1,2]], [[0,0],[1,0],[2,0],[1,1]], [[0,0],[1,0],[0,1],[1,1]], [[1,0],[2,0],[0,1],[1,1]],
+  [[0,0],[1,0],[2,0],[3,0],[4,0]], [[0,0],[0,1],[0,2],[0,3],[1,3]], [[0,0],[0,1],[0,2],[0,3],[1,1]], [[0,0],[0,1],[0,2],[1,2],[1,3]],
+  [[0,0],[1,0],[0,1],[1,1],[0,2]], [[0,0],[2,0],[0,1],[1,1],[2,1]], [[0,0],[0,1],[0,2],[1,2],[2,2]], [[0,0],[0,1],[1,1],[1,2],[2,2]],
+  [[0,0],[1,0],[1,1],[1,2],[2,2]], [[0,0],[1,0],[2,0],[1,1],[1,2]], [[1,0],[2,0],[0,1],[1,1],[1,2]], [[1,0],[0,1],[1,1],[2,1],[1,2]],
+];
+const TOTAL = PIECES.reduce((a, p) => a + p.length, 0); // 89 squares per colour
+
+// ---------- shapes ----------
+function norm(cells) {
+  const mx = Math.min(...cells.map((c) => c[0])), my = Math.min(...cells.map((c) => c[1]));
+  return cells.map(([x, y]) => [x - mx, y - my]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+}
+// orientation o = 0..7: o&3 quarter turns clockwise, o>=4 flipped first
+function shape(p, o) {
+  let c = PIECES[p].map(([x, y]) => (o >= 4 ? [-x, y] : [x, y]));
+  for (let k = 0; k < (o & 3); k++) c = c.map(([x, y]) => [-y, x]);
+  return norm(c);
+}
+const size = (c) => [Math.max(...c.map((q) => q[0])) + 1, Math.max(...c.map((q) => q[1])) + 1];
+// distinct orientations of each piece, for move search
+const ORIENTS = PIECES.map((_, p) => {
+  const seen = new Set(), out = [];
+  for (let o = 0; o < 8; o++) { const c = shape(p, o), k = JSON.stringify(c); if (!seen.has(k)) { seen.add(k); out.push(c); } }
+  return out;
+});
+
+const $ = (id) => document.getElementById(id);
+const { esc } = GameNight;
+const KIDS = GameNight.loadNames();
+
+let S;                 // game state (saved)
+let undoStack = [];
+let sel = null;        // { p, o } piece selected by the current player
+let ghost = null;      // { x, y } top-left of the selected piece on the board
+let hintMove = null;
+let cpuT = null, busy = false, toastT = null;
+let retryUpdate = () => {};
+
+// ---------- seats ----------
+// who: 0-3 = one of the kids, 'cpu' = computer, null = nobody
+function defaultSeats() {
+  try { const s = JSON.parse(localStorage.getItem(SEATS) || 'null'); if (Array.isArray(s) && s.length === 4) return s; } catch (e) {}
+  return [0, 1, 2, 3];
+}
+const seatName = (w) => (w === 'cpu' ? 'Computer' : w == null ? 'Nobody' : KIDS[w]);
+const ROBOT = `<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M16 110 C16 86 31 80 50 80 C69 80 84 86 84 110Z" fill="#5b6bb5"/>
+  <rect x="47" y="10" width="6" height="14" fill="#cfd6ff"/><circle cx="50" cy="10" r="6" fill="#ffc93c"/>
+  <rect x="24" y="24" width="52" height="48" rx="12" fill="#cfd6ff"/><rect x="31" y="34" width="38" height="20" rx="8" fill="#14183a"/>
+  <circle cx="41" cy="44" r="5" fill="#3ec6ff"/><circle cx="59" cy="44" r="5" fill="#3ec6ff"/><rect x="38" y="60" width="24" height="5" rx="2.5" fill="#7c86c4"/>
+  <rect x="17" y="40" width="7" height="16" rx="3" fill="#9aa4e0"/><rect x="76" y="40" width="7" height="16" rx="3" fill="#9aa4e0"/></svg>`;
+const avatarFor = (w) => (w === 'cpu' ? ROBOT : w == null ? '' : GameNight.avatar(w));
+
+// ---------- state ----------
+function fresh(seats) {
+  return { seats, board: Array(N * N).fill(-1), used: [[], [], [], []], last: [null, null, null, null],
+    out: seats.map((w) => w == null), cur: 0, over: false, lastMove: null };
+}
+function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
+function load() {
+  try { const g = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (g && Array.isArray(g.board) && g.board.length === N * N && Array.isArray(g.seats)) return g; } catch (e) {}
+  return null;
+}
+const snap = () => JSON.stringify(S);
+
+// ---------- rules ----------
+const at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? -2 : S.board[y * N + x]);
+function legal(s, cells, x, y) {
+  const first = S.used[s].length === 0;
+  let corner = false;
+  for (const [cx, cy] of cells) {
+    const X = x + cx, Y = y + cy;
+    if (X < 0 || Y < 0 || X >= N || Y >= N || S.board[Y * N + X] !== -1) return false;
+    if (at(X - 1, Y) === s || at(X + 1, Y) === s || at(X, Y - 1) === s || at(X, Y + 1) === s) return false;
+    if (first) { if (X === CORNER[s][0] && Y === CORNER[s][1]) corner = true; }
+    else if (at(X - 1, Y - 1) === s || at(X + 1, Y - 1) === s || at(X - 1, Y + 1) === s || at(X + 1, Y + 1) === s) corner = true;
+  }
+  return corner;
+}
+// every legal move for a colour (stops at the first one if `any`)
+function moves(s, any, only) {
+  const out = [];
+  for (let p = 0; p < PIECES.length; p++) {
+    if (S.used[s].includes(p) || (only != null && p !== only)) continue;
+    for (const cells of ORIENTS[p]) {
+      const [w, h] = size(cells);
+      for (let y = 0; y <= N - h; y++) for (let x = 0; x <= N - w; x++) {
+        if (legal(s, cells, x, y)) { out.push({ p, cells, x, y }); if (any) return out; }
+      }
+    }
+  }
+  return out;
+}
+const canMove = (s) => S.used[s].length < PIECES.length && moves(s, true).length > 0;
+function fits(s, p) { return moves(s, true, p).length > 0; }
+// empty squares where the colour could grow (diagonal to its own, not beside it)
+function spots(s) {
+  const out = new Set();
+  if (!S.used[s].length) { out.add(CORNER[s][1] * N + CORNER[s][0]); return out; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (S.board[y * N + x] !== -1) continue;
+    if (at(x - 1, y) === s || at(x + 1, y) === s || at(x, y - 1) === s || at(x, y + 1) === s) continue;
+    if (at(x - 1, y - 1) === s || at(x + 1, y - 1) === s || at(x - 1, y + 1) === s || at(x + 1, y + 1) === s) out.add(y * N + x);
+  }
+  return out;
+}
+function score(s) {
+  let n = 0;
+  S.used[s].forEach((p) => { n += PIECES[p].length; });
+  if (S.used[s].length === PIECES.length) n += S.last[s] === 0 ? 20 : 15;
+  return n;
+}
+
+// ---------- computer player ----------
+// Big pieces first, head for open space and keep plenty of corners to grow from, with a little randomness.
+function cpuPick(s) {
+  const all = moves(s, false);
+  if (!all.length) return null;
+  const mid = (N - 1) / 2, early = S.used[s].length < 6;
+  let best = null, bestV = -Infinity;
+  for (const m of all) {
+    const k = m.cells.length;
+    let v = k * 10 + Math.random() * 6;
+    let cx = 0, cy = 0;
+    for (const [a, b] of m.cells) { cx += m.x + a; cy += m.y + b; }
+    cx /= k; cy /= k;
+    if (early) v -= (Math.abs(cx - mid) + Math.abs(cy - mid)) * 1.5;
+    // new corner squares this piece would open up
+    for (const [a, b] of m.cells) {
+      const X = m.x + a, Y = m.y + b;
+      for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (at(X + dx, Y + dy) === -1) v += 0.6;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = at(X + dx, Y + dy); if (o >= 0 && o !== s) v += 0.8; } // block others
+    }
+    if (v > bestV) { bestV = v; best = m; }
+  }
+  return best;
+}
+
+// ---------- actions ----------
+function apply(s, p, cells, x, y) {
+  cells.forEach(([a, b]) => { S.board[(y + b) * N + x + a] = s; });
+  S.used[s].push(p); S.last[s] = p;
+  S.lastMove = cells.map(([a, b]) => (y + b) * N + x + a);
+}
+function placeSel() {
+  if (busy || S.over || !sel || !ghost || isCpu(S.cur)) return;
+  const cells = shape(sel.p, sel.o);
+  if (!legal(S.cur, cells, ghost.x, ghost.y)) { sfxNope(); flashHint(whyNot(S.cur, cells, ghost.x, ghost.y)); return; }
+  undoStack.push(snap());
+  apply(S.cur, sel.p, cells, ghost.x, ghost.y);
+  sfxPlace(cells.length);
+  sel = null; ghost = null; hintMove = null;
+  advance();
+}
+function whyNot(s, cells, x, y) {
+  let side = false, filled = false;
+  for (const [a, b] of cells) {
+    const X = x + a, Y = y + b;
+    if (at(X, Y) !== -1) filled = true;
+    if (at(X - 1, Y) === s || at(X + 1, Y) === s || at(X, Y - 1) === s || at(X, Y + 1) === s) side = true;
+  }
+  if (filled) return 'That spot is already taken';
+  if (side) return `It can't touch your ${COLORS[s].toLowerCase()} pieces side to side`;
+  if (!S.used[s].length) return 'Your first piece has to cover your corner square';
+  return `It has to touch a ${COLORS[s].toLowerCase()} piece at a corner`;
+}
+const isCpu = (s) => S.seats[s] === 'cpu';
+
+// Move to the next colour that can still play. Colours with no move left are out.
+function advance() {
+  for (let k = 1; k <= 4; k++) {
+    const s = (S.cur + k) % 4;
+    if (S.out[s]) continue;
+    if (!canMove(s)) {
+      S.out[s] = true;
+      const done = S.used[s].length === PIECES.length;
+      toast(done ? 'All pieces down!' : `${COLORS[s]} is out!`, done ? `${seatName(S.seats[s])} used every piece` : 'No more pieces fit');
+      done ? sfxFanfare() : sfxOut();
+      continue;
+    }
+    S.cur = s; save(); render(); maybeCpu(); return;
+  }
+  S.over = true; save(); render();
+  setTimeout(showEnd, 1400);
+}
+function maybeCpu() {
+  clearTimeout(cpuT);
+  if (S.over || !isCpu(S.cur)) return;
+  busy = true; render();
+  const game = S;
+  cpuT = setTimeout(() => {
+    if (S !== game) return;
+    const m = cpuPick(S.cur);
+    if (!m) { busy = false; advance(); return; }
+    // show where it's going for a moment, then put it down
+    sel = { p: m.p, o: 0 }; ghost = { x: m.x, y: m.y }; render(m.cells);
+    cpuT = setTimeout(() => {
+      if (S !== game) return;
+      undoStack.push(snap());
+      apply(S.cur, m.p, m.cells, m.x, m.y);
+      sfxPlace(m.cells.length);
+      sel = null; ghost = null; busy = false;
+      advance(); retryUpdate();
+    }, 650);
+  }, 550);
+}
+function undo() {
+  if (!undoStack.length) return;
+  clearTimeout(cpuT); busy = false;
+  // go back to the last turn a person took (computer moves are taken back with it)
+  let g;
+  do { g = JSON.parse(undoStack.pop()); } while (undoStack.length && g.seats[g.cur] === 'cpu');
+  S = g; sel = null; ghost = null; hintMove = null; S.lastMove = null;
+  save(); render(); maybeCpu();
+}
+function hint() {
+  if (busy || S.over || isCpu(S.cur)) return;
+  const m = cpuPick(S.cur);
+  if (!m) return;
+  const o = [...Array(8).keys()].find((k) => JSON.stringify(shape(m.p, k)) === JSON.stringify(m.cells));
+  sel = { p: m.p, o }; ghost = { x: m.x, y: m.y }; hintMove = m;
+  flashHint('How about here? Tap "Place it" or move it somewhere else');
+  render();
+}
+function select(p) {
+  if (busy || S.over || isCpu(S.cur) || S.used[S.cur].includes(p)) return;
+  if (sel && sel.p === p) return;
+  sel = { p, o: 0 }; hintMove = null;
+  if (ghost) ghost = clampPos(ghost.x, ghost.y, shape(p, 0));
+  else if (!S.used[S.cur].length) { // first piece: start it on the corner
+    const [w, h] = size(shape(p, 0));
+    ghost = { x: CORNER[S.cur][0] ? N - w : 0, y: CORNER[S.cur][1] ? N - h : 0 };
+  }
+  sfxTick(); render();
+}
+function turn(d) { // d: +1 right, -1 left, 'f' flip
+  if (!sel || busy) return;
+  const before = shape(sel.p, sel.o), [w0, h0] = size(before);
+  let o = sel.o;
+  if (d === 'f') o = o ^ 4;
+  else o = (o & 4) | (((o & 3) + (o >= 4 ? -d : d) + 4) & 3);
+  sel.o = o; hintMove = null;
+  if (ghost) { // keep it centred where it was
+    const [w, h] = size(shape(sel.p, o));
+    ghost = clampPos(ghost.x + Math.floor(w0 / 2) - Math.floor(w / 2), ghost.y + Math.floor(h0 / 2) - Math.floor(h / 2), shape(sel.p, o));
+  }
+  sfxTick(); render();
+}
+function clampPos(x, y, cells) {
+  const [w, h] = size(cells);
+  return { x: Math.max(0, Math.min(N - w, x)), y: Math.max(0, Math.min(N - h, y)) };
+}
+
+// ---------- board input ----------
+// Mouse: the piece follows the pointer, click to place, right-click to turn.
+// Touch: tap to put the piece there, drag it to move it, tap the piece again to place it.
+const board = $('board');
+let drag = null;
+function cellAt(e) {
+  const r = board.getBoundingClientRect(), pad = 4;
+  const x = Math.floor((e.clientX - r.left - pad) / ((r.width - 2 * pad) / N));
+  const y = Math.floor((e.clientY - r.top - pad) / ((r.height - 2 * pad) / N));
+  return [Math.max(0, Math.min(N - 1, x)), Math.max(0, Math.min(N - 1, y))];
+}
+function centreOn(cx, cy) {
+  const cells = shape(sel.p, sel.o), [w, h] = size(cells);
+  return clampPos(cx - Math.floor(w / 2), cy - Math.floor(h / 2), cells);
+}
+function inGhost(cx, cy) {
+  return ghost && shape(sel.p, sel.o).some(([a, b]) => ghost.x + a === cx && ghost.y + b === cy);
+}
+board.addEventListener('contextmenu', (e) => e.preventDefault());
+board.addEventListener('pointerdown', (e) => {
+  if (!sel || busy || S.over) return;
+  const [cx, cy] = cellAt(e);
+  if (e.pointerType === 'mouse') {
+    if (e.button === 2) { turn(1); return; }
+    if (e.button !== 0) return;
+    ghost = centreOn(cx, cy); placeSel(); return;
+  }
+  board.setPointerCapture(e.pointerId);
+  if (inGhost(cx, cy)) drag = { grab: true, dx: cx - ghost.x, dy: cy - ghost.y, moved: false, cx, cy };
+  else { ghost = centreOn(cx, cy); hintMove = null; drag = { grab: false, moved: true, cx, cy }; render(); }
+});
+board.addEventListener('pointermove', (e) => {
+  if (!sel || busy || S.over) return;
+  const [cx, cy] = cellAt(e);
+  if (e.pointerType === 'mouse' && !e.buttons) {
+    const g = centreOn(cx, cy);
+    if (!ghost || g.x !== ghost.x || g.y !== ghost.y) { ghost = g; hintMove = null; render(); }
+    return;
+  }
+  if (!drag || (cx === drag.cx && cy === drag.cy)) return;
+  drag.cx = cx; drag.cy = cy; drag.moved = true; hintMove = null;
+  ghost = drag.grab ? clampPos(cx - drag.dx, cy - drag.dy, shape(sel.p, sel.o)) : centreOn(cx, cy);
+  render();
+});
+const endDrag = () => {
+  if (!drag) return;
+  const tapOnPiece = drag.grab && !drag.moved;
+  drag = null;
+  if (tapOnPiece) placeSel();
+};
+board.addEventListener('pointerup', endDrag);
+board.addEventListener('pointercancel', () => { drag = null; });
+
+// ---------- drawing ----------
+function pieceSvg(cells, color, cellPx) {
+  const [w, h] = size(cells), box = Math.max(5, w, h), ox = (box - w) / 2, oy = (box - h) / 2;
+  return `<svg viewBox="-.1 -.1 ${box + 0.2} ${box + 0.2}" aria-hidden="true">${cells.map(([x, y]) =>
+    `<rect x="${x + ox + 0.06}" y="${y + oy + 0.06}" width=".88" height=".88" rx=".14" fill="${color}"/>`).join('')}</svg>`;
+}
+const colorVar = (s) => getComputedStyle(document.documentElement).getPropertyValue('--p' + s).trim();
+let cellsEls = [];
+function buildBoard() {
+  board.style.setProperty('--n', N);
+  board.innerHTML = '<i></i>'.repeat(N * N);
+  cellsEls = [...board.children];
+}
+function render(cpuCells) {
+  const s = S.cur, who = S.seats[s], col = colorVar(s);
+  document.documentElement.style.setProperty('--pc', `var(--p${s})`);
+  const showSpots = !S.over && !isCpu(s);
+  const sp = showSpots ? spots(s) : new Set();
+  const gcells = new Map();
+  let ok = false;
+  if (sel && ghost && !S.over) {
+    const cells = cpuCells || shape(sel.p, sel.o);
+    ok = legal(s, cells, ghost.x, ghost.y);
+    cells.forEach(([a, b]) => gcells.set((ghost.y + b) * N + ghost.x + a, 1));
+  }
+  const fresh = new Set(S.lastMove || []);
+  // empty start corners of the other colours, so everyone can see where they begin
+  const starts = new Map();
+  if (!S.over) S.seats.forEach((w, t) => { if (w != null && t !== s && !S.used[t].length) starts.set(CORNER[t][1] * N + CORNER[t][0], t); });
+  for (let k = 0; k < N * N; k++) {
+    const v = S.board[k], el = cellsEls[k];
+    let c = v >= 0 ? 's' + v : '', dc = '';
+    if (v >= 0 && fresh.has(k)) c += ' new';
+    if (v < 0 && sp.has(k)) { c += S.used[s].length ? ' dot' : ' start'; dc = col; }
+    else if (v < 0 && starts.has(k)) { c += ' start'; dc = colorVar(starts.get(k)); }
+    if (gcells.has(k)) c += ok ? ' g' : ' g bad';
+    if (el.className !== c) el.className = c;
+    if (el.style.getPropertyValue('--dc') !== dc) { if (dc) el.style.setProperty('--dc', dc); else el.style.removeProperty('--dc'); }
+  }
+  board.style.setProperty('--gc', col);
+
+  // turn banner
+  const hintTxt = S.over ? 'Game over!'
+    : busy ? 'Computer is thinking…'
+    : !sel ? (S.used[s].length ? 'Pick a piece. The dots show where it can touch your corners.' : 'Pick a piece. Your first one must cover your corner.')
+    : !ghost ? 'Tap the board to put it there'
+    : ok ? (matchMedia('(pointer:fine)').matches ? 'Looks good! Click to place it' : 'Looks good! Tap the piece or "Place it"')
+    : whyNot(s, shape(sel.p, sel.o), ghost.x, ghost.y);
+  $('turn').innerHTML = `<div class="av">${avatarFor(who)}</div><div><div class="who">${esc(seatName(who))}</div><div class="hint" id="hint">${esc(hintTxt)}</div></div>`;
+
+  // selected piece
+  $('preview').innerHTML = sel ? pieceSvg(cpuCells || shape(sel.p, sel.o), col) : '';
+  const human = !busy && !S.over && !isCpu(s);
+  $('rotL').disabled = $('rotR').disabled = $('flip').disabled = !(human && sel);
+  $('place').disabled = !(human && sel && ghost && ok);
+  $('hintBtn').disabled = !human;
+  $('undo').disabled = !undoStack.length;
+
+  // tray
+  $('tray').innerHTML = PIECES.map((cells, p) => {
+    const used = S.used[s].includes(p);
+    const cls = [used ? 'used' : '', sel && sel.p === p ? 'sel' : '', !used && human && !fits(s, p) ? 'nofit' : ''].join(' ');
+    return `<button class="${cls}" data-p="${p}" aria-label="Piece of ${cells.length}" ${human ? '' : 'disabled'}>${pieceSvg(cells, col)}</button>`;
+  }).join('');
+
+  // scores
+  $('scores').innerHTML = S.seats.map((w, t) => w == null ? `<div class="off" style="--pc:var(--p${t})"><b>${COLORS[t]}</b><span>–</span><small>not playing</small></div>`
+    : `<div class="${t === s && !S.over ? 'cur' : ''} ${S.out[t] && !S.over ? 'off' : ''}" style="--pc:var(--p${t})"><b>${esc(seatName(w))}</b><span>${score(t)}</span><small>${S.out[t] ? 'out' : (PIECES.length - S.used[t].length) + ' left'}</small></div>`).join('');
+}
+$('tray').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (b) select(+b.dataset.p); });
+
+function sizeBoard() {
+  const w = $('boardWrap');
+  const portrait = matchMedia('(orientation:portrait)').matches;
+  const s = portrait ? Math.min(w.clientWidth, innerHeight * 0.62) : Math.min(w.clientWidth, w.clientHeight);
+  board.style.setProperty('--bs', Math.floor(s) + 'px');
+}
+
+function toast(big, sm) {
+  $('tBig').textContent = big; $('tSm').textContent = sm || '';
+  $('toast').classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('show'), 1800);
+}
+function flashHint(t) { const h = $('hint'); if (h) h.textContent = t; }
+
+// ---------- setup / end ----------
+let draft = null;
+const CHOICES = [0, 1, 2, 3, 'cpu', null];
+function openSetup(canCancel) {
+  draft = S && !S.over ? S.seats.slice() : defaultSeats();
+  $('cancelSetup').style.display = canCancel ? '' : 'none';
+  drawSeats(); $('setup').classList.add('show');
+}
+function drawSeats() {
+  $('seats').innerHTML = draft.map((w, t) => `<button class="seat ${w == null ? 'none' : ''}" data-t="${t}" style="--pc:var(--p${t})">
+    <div class="av">${avatarFor(w)}</div><div><small>${COLORS[t]} · ${['top left', 'top right', 'bottom right', 'bottom left'][t]}</small><b>${esc(seatName(w))}</b></div></button>`).join('');
+  $('start').disabled = draft.filter((w) => w != null).length < 2;
+}
+$('seats').addEventListener('click', (e) => {
+  const b = e.target.closest('.seat'); if (!b) return;
+  const t = +b.dataset.t, i = CHOICES.indexOf(draft[t]);
+  draft[t] = CHOICES[(i + 1) % CHOICES.length]; sfxTick(); drawSeats();
+});
+$('start').onclick = () => {
+  try { localStorage.setItem(SEATS, JSON.stringify(draft)); } catch (e) {}
+  clearTimeout(cpuT); busy = false;
+  S = fresh(draft); S.cur = S.seats.findIndex((w) => w != null);
+  undoStack = []; sel = null; ghost = null; hintMove = null;
+  $('setup').classList.remove('show'); $('over').classList.remove('show');
+  save(); render(); maybeCpu();
+};
+$('cancelSetup').onclick = () => $('setup').classList.remove('show');
+
+function showEnd() {
+  if (!S.over) return;
+  // a person playing two colours adds them together
+  const tally = new Map();
+  S.seats.forEach((w, t) => {
+    if (w == null) return;
+    const k = String(w), e = tally.get(k) || { w, n: 0, cols: [] };
+    e.n += score(t); e.cols.push(t); tally.set(k, e);
+  });
+  const order = [...tally.values()].sort((a, b) => b.n - a.n);
+  const top = order.filter((o) => o.n === order[0].n);
+  $('winner').textContent = top.length > 1 ? "It's a tie!" : `${seatName(top[0].w)} wins!`;
+  const medal = ['🥇', '🥈', '🥉', '4th'];
+  let place = 0;
+  $('rank').innerHTML = order.map((o, k) => {
+    if (k && o.n < order[k - 1].n) place = k;
+    const left = o.cols.map((t) => `${COLORS[t]}: ${PIECES.length - S.used[t].length} pieces left`).join(' · ');
+    return `<div style="--pc:var(--p${o.cols[0]})"><span>${medal[place]}</span><b>${esc(seatName(o.w))}<small>${left}</small></b><span class="s">${o.n}</span></div>`;
+  }).join('');
+  $('over').classList.add('show');
+  sfxFanfare();
+  if (window.GameAudio && top.length === 1) GameAudio.say(`${seatName(top[0].w)} wins!`);
+}
+
+// ---------- sound (shared engine, ../audio.js) ----------
+const fx = (parts) => { if (window.GameAudio) GameAudio.effect(parts); };
+function sfxPlace(n) { fx([{ noise: true, at: 0, dur: 0.05, vol: 0.25, lp: 2500 }, { f: 220 + n * 40, f2: 140, at: 0, dur: 0.12, type: 'triangle', vol: 0.25 }]); }
+function sfxTick() { fx([{ f: 880, at: 0, dur: 0.05, type: 'triangle', vol: 0.08 }]); }
+function sfxNope() { fx([{ f: 200, f2: 150, at: 0, dur: 0.18, type: 'square', vol: 0.08 }]); }
+function sfxOut() { fx([440, 370, 294].map((f, k) => ({ f, at: k * 0.13, dur: 0.22, type: 'triangle', vol: 0.15 }))); }
+function sfxFanfare() { fx([523, 659, 784, 1047].map((f, k) => ({ f, at: k * 0.12, dur: 0.35, type: 'triangle', vol: 0.2 }))); }
+
+// ---------- start ----------
+buildBoard();
+$('rotL').onclick = () => turn(-1);
+$('rotR').onclick = () => turn(1);
+$('flip').onclick = () => turn('f');
+$('place').onclick = placeSel;
+$('undo').onclick = undo;
+$('hintBtn').onclick = hint;
+$('newgame').onclick = () => openSetup(true);
+$('again').onclick = () => { $('over').classList.remove('show'); openSetup(false); };
+// Keyboard (laptop driving the TV): Q/E turn, F flip, arrows move, Enter place, H hint, Z undo
+addEventListener('keydown', (e) => {
+  if ($('setup').classList.contains('show') || $('over').classList.contains('show')) return;
+  const k = e.key;
+  if (k === 'q' || k === 'Q') turn(-1);
+  else if (k === 'e' || k === 'E' || k === 'r' || k === 'R') turn(1);
+  else if (k === 'f' || k === 'F') turn('f');
+  else if (k === 'h' || k === 'H') hint();
+  else if (k === 'z' || k === 'Z') undo();
+  else if (k === 'Enter' && sel && ghost) { e.preventDefault(); placeSel(); }
+  else if (k.startsWith('Arrow') && sel) {
+    e.preventDefault();
+    const g = ghost || centreOn(N >> 1, N >> 1);
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    ghost = clampPos(g.x + d[0], g.y + d[1], shape(sel.p, sel.o)); render();
+  }
+});
+addEventListener('resize', sizeBoard);
+S = load();
+if (S) { render(); sizeBoard(); if (S.over) showEnd(); else maybeCpu(); }
+else { S = fresh(defaultSeats()); render(); sizeBoard(); openSetup(false); }
+requestAnimationFrame(sizeBoard);
+
+// ---------- updates ---------- (see common.js)
+// Don't reload while the computer is in the middle of a move.
+retryUpdate = GameNight.watchForUpdates({ canReload: () => !busy, beforeReload: save });
+</script>
+</body>
+</html>
