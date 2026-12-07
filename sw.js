@@ -6,9 +6,9 @@
 const CACHE = 'game-night-v23';
 const SHELL = ['./', 'index.html', 'common.js', 'jeopardy/', 'jeopardy/index.html', 'treasure-trek/', 'treasure-trek/index.html',
   'yahtzee/', 'yahtzee/index.html',
-  'slides-ladders/', 'slides-ladders/index.html',
   'audio.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'icons/icon.svg', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'slides-ladders/', 'slides-ladders/index.html'];
 const TIMEOUT = 2500; // ms to wait for the network before falling back to the cached copy
 
 self.addEventListener('install', (e) => {
