@@ -59,7 +59,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,min(46vw,560p
 .board i.g::after{display:none}
 
 /* ---------- side panel ---------- */
-.side{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0;background:rgba(19,28,82,.6);border-radius:16px;padding:12px;position:relative}
+.side{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:0;container-type:inline-size;background:rgba(19,28,82,.6);border-radius:16px;padding:12px;position:relative}
 .turn{display:flex;align-items:center;gap:10px;min-width:0}
 .turn .av{width:clamp(44px,7vh,68px);flex:none;aspect-ratio:100/110;border-radius:12px;background:var(--pc);padding:3px 3px 0;overflow:hidden}
 .turn .av svg{display:block;width:100%;height:100%}
@@ -74,9 +74,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,min(46vw,560p
 .btns .place{grid-column:1/-1;background:linear-gradient(180deg,#ffd75e,#f2a900);color:#2a1d00;font:400 clamp(16px,min(2vw,3.4vh),26px)/1 Bungee,sans-serif;box-shadow:0 4px 0 #a26f00}
 .btns .place:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #a26f00}
 .btns .place:disabled{background:#2a3470;color:#7c86c4;box-shadow:none;opacity:1}
-.tray{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;min-height:0;align-content:start;overflow:auto}
-.tray button{background:#0e1650;padding:5px;aspect-ratio:1;display:grid;place-items:center;border-radius:10px;box-shadow:inset 0 0 0 2px transparent}
-.tray button svg{width:100%;height:100%}
+/* the 21 pieces: always 3 rows of 7, all on screen. Square slots when there's room, shorter ones on small screens */
+.tray{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:6px;min-height:0;overflow:hidden;
+  max-height:calc((100cqw - 36px) / 7 * 3 + 12px)}
+.tray button{background:#0e1650;padding:4px;min-height:0;display:grid;place-items:center;border-radius:10px;box-shadow:inset 0 0 0 2px transparent}
+.tray button svg{width:100%;height:100%;max-height:100%}
 .tray button.sel{background:#24359a;box-shadow:inset 0 0 0 3px var(--gold)}
 .tray button.used{visibility:hidden}
 .tray button.nofit{opacity:.3}
@@ -121,10 +123,27 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,min(46vw,560p
 .link{background:none;color:var(--muted);text-decoration:underline;margin-top:10px;font-weight:600}
 
 /* Portrait (phone held upright): board on top, pieces underneath, the page scrolls */
+/* Small screens (phones): compact controls so the board and all 3 rows of pieces fit without scrolling */
+@media (orientation:portrait),(max-height:560px){
+  .side{gap:6px;padding:8px}
+  .turn .av{width:36px;border-radius:9px}
+  .turn .who{font-size:20px}
+  .turn .hint{font-size:13px}
+  .ctrl{grid-template-columns:auto minmax(0,1fr);gap:6px}
+  .preview{width:44px;padding:3px;border-radius:9px}
+  .btns{grid-template-columns:repeat(3,minmax(40px,auto)) 1fr;grid-template-rows:44px}
+  .btns .place{grid-column:auto;font-size:16px}
+  .tray{gap:5px}
+  .scores{gap:4px}
+  .scores div{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:3px 4px;border-bottom-width:3px}
+  .scores span{font-size:16px}
+  .scores small{display:none}
+}
+/* Phone held upright: board on top, pieces underneath, everything on one screen */
 @media (orientation:portrait){
-  body{overflow:auto;height:auto;min-height:100dvh}
-  main{grid-template-columns:1fr;grid-template-rows:auto auto}
+  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:0 8px 8px}
   .side{grid-template-rows:auto auto auto auto}
+  .tray{height:calc((100cqw - 30px) / 7 * .8 * 3 + 10px)}
   .top h1{display:none}
   .seats{grid-template-columns:1fr}
 }
@@ -575,8 +594,7 @@ $('tray').addEventListener('click', (e) => { const b = e.target.closest('button[
 
 function sizeBoard() {
   const w = $('boardWrap');
-  const portrait = matchMedia('(orientation:portrait)').matches;
-  const s = portrait ? Math.min(w.clientWidth, innerHeight * 0.62) : Math.min(w.clientWidth, w.clientHeight);
+  const s = Math.min(w.clientWidth, w.clientHeight);
   board.style.setProperty('--bs', Math.floor(s) + 'px');
 }
 
